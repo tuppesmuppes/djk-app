@@ -469,6 +469,7 @@
       if(d.numTeams) numTeams = Number(d.numTeams)||2;
       if(Array.isArray(d.history)) history=d.history;
       if(d.points&&typeof d.points==="object") points=d.points;
+      purgeRemoved();
       save();
       renderPlayerList(); updateCount(); renderNumTeams();
       renderHistory(); renderStandings();
@@ -485,12 +486,15 @@
 
   const BASE_NAMES = [
     "Alessa","Alma","Anna","Elif","Ella","Frida",
-    "Greta","Hannah","Ida","Johanna","Jule","Malou","Marie","Milva","Philippa","Zeynep"
+    "Greta","Ida","Johanna","Jule","Malou","Marie","Milva","Philippa","Zeynep"
   ];
   const LS_NAMES_KEY = "vb_custom_names_v1";
   function loadCustomNames(){ try{const r=localStorage.getItem(LS_NAMES_KEY);return r?JSON.parse(r):[];}catch{return[];} }
   function saveCustomNames(arr){ try{localStorage.setItem(LS_NAMES_KEY,JSON.stringify(arr));}catch{} }
-  let customNames = loadCustomNames();
+  // Ausgeschiedene Spielerinnen: werden aus Namen, Anwesenheit, Verlauf und Punkten entfernt
+  const REMOVED_NAMES = ["Emma","Hannah","Nicole","Elena"];
+  let customNames = loadCustomNames().filter(n => !REMOVED_NAMES.includes(n));
+  saveCustomNames(customNames);
   function buildAllNames(){ return [...BASE_NAMES,...customNames].sort((a,b)=>a<b?-1:a>b?1:0); }
   let ALL_NAMES = buildAllNames();
 
@@ -518,8 +522,13 @@
       if(d && Array.isArray(d.history)) history = d.history;
       if(d && d.points && typeof d.points === 'object') points = d.points;
     } catch(e) { /* localStorage unavailable or corrupt — ignore */ }
+    purgeRemoved();
   }
 
+  function purgeRemoved(){
+    REMOVED_NAMES.forEach(n => { present.delete(n); delete points[n]; });
+    history.forEach(h => { if (Array.isArray(h.teams)) h.teams = h.teams.map(t => t.filter(n => !REMOVED_NAMES.includes(n))); });
+  }
   function save(){
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
