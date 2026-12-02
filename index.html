@@ -930,15 +930,15 @@
       ? `<thead><tr><th style="width:36px">#</th><th>Paar</th><th class="right">Pkt</th><th class="right">Runden</th><th class="right">Ø</th></tr></thead><tbody>` +
         list.map((p, i) => `<tr><td><span class="rank-num">${medals[i] || i + 1}</span></td><td>${escH(p.a)} + ${escH(p.b)}</td><td class="right"><strong>${p.pts}</strong></td><td class="right">${p.n}</td><td class="right">${fmt(p.pts / p.n)}</td></tr>`).join("") + `</tbody>`
       : `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">Kein Paar mit mindestens ${min} gemeinsamen Runden.</td></tr>`;
-    // Die zwei Partnerinnen mit den meisten gemeinsamen Punkten je Spielerin (Gleichstand: besserer Schnitt)
+    // Die drei Partnerinnen mit den meisten gemeinsamen Punkten je Spielerin (Gleichstand: besserer Schnitt)
     const by = {};
     all.forEach(p => { (by[p.a] = by[p.a] || []).push({other: p.b, pts: p.pts, n: p.n}); (by[p.b] = by[p.b] || []).push({other: p.a, pts: p.pts, n: p.n}); });
     Object.values(by).forEach(l => l.sort((x, y) => y.pts - x.pts || y.pts / y.n - x.pts / x.n || x.other.localeCompare(y.other, "de")));
     const names = Object.keys(by).sort((x, y) => by[y][0].pts - by[x][0].pts || x.localeCompare(y, "de"));
     const cell = q => q ? `${escH(q.other)} <span style="color:var(--muted)">· <strong style="color:var(--ink)">${q.pts}</strong> Pkt in ${q.n}</span>` : "–";
     document.getElementById("partnerTable").innerHTML =
-      `<thead><tr><th>Spielerin</th><th>1. Partnerin</th><th>2. Partnerin</th></tr></thead><tbody>` +
-      names.map(n => `<tr><td>${escH(n)}</td><td>${cell(by[n][0])}</td><td>${cell(by[n][1])}</td></tr>`).join("") + `</tbody>`;
+      `<thead><tr><th>Spielerin</th><th>1. Partnerin</th><th>2. Partnerin</th><th>3. Partnerin</th></tr></thead><tbody>` +
+      names.map(n => `<tr><td>${escH(n)}</td><td>${cell(by[n][0])}</td><td>${cell(by[n][1])}</td><td>${cell(by[n][2])}</td></tr>`).join("") + `</tbody>`;
   }
   document.querySelectorAll(".pairs-sort").forEach(b => b.addEventListener("click", () => {
     pairsSort = b.dataset.sort;
