@@ -166,6 +166,13 @@
     .points-bar-bg { flex: 1; height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; min-width: 60px; border: 1px solid var(--line); }
     .points-bar-fill { height: 100%; border-radius: 99px; background: #CC0000; transition: width .5s ease; }
     .standings-footer { margin-top: 12px; }
+    .pairs-section { grid-column: 1 / -1; display: none; }
+    .pairs-section.visible { display: block; }
+    .pairs-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .pairs-sort.active { background: var(--ink); color: var(--card); border-color: var(--ink); }
+    .pairs-min { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .pairs-sub { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
+    .pairs-note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
 
     /* History */
     .history-panel { display: none; grid-column: 1 / -1; }
@@ -364,6 +371,20 @@
       <div class="standings-footer">
         <button class="sec-btn danger" id="clearPointsBtn">Punkte zurücksetzen</button>
       </div>
+    </div>
+
+    <!-- Beste Paare -->
+    <div class="pairs-section card" id="pairsSection">
+      <div class="card-title">🤝 Beste Paare</div>
+      <div class="pairs-controls">
+        <button class="sec-btn pairs-sort active" data-sort="sum">nach Punkten</button>
+        <button class="sec-btn pairs-sort" data-sort="avg">nach Schnitt</button>
+        <label class="pairs-min">mind. <select id="pairsMin"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select> gemeinsame Runden</label>
+      </div>
+      <table class="standings-table" id="pairsTable"></table>
+      <div class="pairs-sub">Beste Partnerin je Spielerin</div>
+      <table class="standings-table" id="partnerTable"></table>
+      <div class="pairs-note">Grundlage: alle Einteilungen mit eingetragenen Punkten. Jede Spielerin eines Teams bekommt die Teampunkte; ein Paar sammelt die Punkte aller Runden, in denen beide im selben Team waren. Manuelle ±-Korrekturen der Punktetabelle zählen hier nicht.</div>
     </div>
 
     <!-- History -->
@@ -868,7 +889,58 @@
       </div>`;
   }
 
+  // ── Beste Paare: gemeinsame Punkte aus den Einteilungen ──
+  let pairsSort = "sum";
+  const escH = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  function pairStats(){
+    const pairs = {};
+    history.forEach(h => {
+      if (!Array.isArray(h.points) || !Array.isArray(h.teams) || h.points.length !== h.teams.length) return;
+      h.teams.forEach((team, i) => {
+        const pts = Number(h.points[i]) || 0, t = [...team].sort((a, b) => a.localeCompare(b, "de"));
+        for (let a = 0; a < t.length; a++) for (let b = a + 1; b < t.length; b++) {
+          const k = t[a] + "\u0000" + t[b];
+          const p = pairs[k] || (pairs[k] = {a: t[a], b: t[b], pts: 0, n: 0});
+          p.pts += pts; p.n++;
+        }
+      });
+    });
+    return Object.values(pairs);
+  }
+  function renderPairs(){
+    const sec = document.getElementById("pairsSection"); if (!sec) return;
+    const all = pairStats();
+    sec.classList.toggle("visible", all.length > 0);
+    if (!all.length) return;
+    const min = Number(document.getElementById("pairsMin").value) || 1;
+    const fmt = v => v.toFixed(1).replace(".", ",");
+    const list = all.filter(p => p.n >= min)
+      .sort((x, y) => pairsSort === "avg" ? (y.pts / y.n - x.pts / x.n) || (y.pts - x.pts) : (y.pts - x.pts) || (y.pts / y.n - x.pts / x.n)).slice(0, 10);
+    const medals = ["🥇", "🥈", "🥉"];
+    document.getElementById("pairsTable").innerHTML = list.length
+      ? `<thead><tr><th style="width:36px">#</th><th>Paar</th><th class="right">Pkt</th><th class="right">Runden</th><th class="right">Ø</th></tr></thead><tbody>` +
+        list.map((p, i) => `<tr><td><span class="rank-num">${medals[i] || i + 1}</span></td><td>${escH(p.a)} + ${escH(p.b)}</td><td class="right"><strong>${p.pts}</strong></td><td class="right">${p.n}</td><td class="right">${fmt(p.pts / p.n)}</td></tr>`).join("") + `</tbody>`
+      : `<tr><td style="color:var(--muted);font-size:13px;padding:8px 10px">Kein Paar mit mindestens ${min} gemeinsamen Runden.</td></tr>`;
+    // Beste Partnerin je Spielerin (meiste gemeinsame Punkte)
+    const best = {};
+    all.forEach(p => [[p.a, p.b], [p.b, p.a]].forEach(([me, other]) => {
+      const c = best[me];
+      if (!c || p.pts > c.pts || (p.pts === c.pts && p.pts / p.n > c.pts / c.n)) best[me] = {other, pts: p.pts, n: p.n};
+    }));
+    const names = Object.keys(best).sort((x, y) => best[y].pts - best[x].pts || x.localeCompare(y, "de"));
+    document.getElementById("partnerTable").innerHTML =
+      `<thead><tr><th>Spielerin</th><th>beste Partnerin</th><th class="right">Pkt</th><th class="right">Runden</th></tr></thead><tbody>` +
+      names.map(n => `<tr><td>${escH(n)}</td><td>${escH(best[n].other)}</td><td class="right"><strong>${best[n].pts}</strong></td><td class="right">${best[n].n}</td></tr>`).join("") + `</tbody>`;
+  }
+  document.querySelectorAll(".pairs-sort").forEach(b => b.addEventListener("click", () => {
+    pairsSort = b.dataset.sort;
+    document.querySelectorAll(".pairs-sort").forEach(x => x.classList.toggle("active", x === b));
+    renderPairs();
+  }));
+  document.getElementById("pairsMin").addEventListener("change", renderPairs);
+
   function renderHistory(){
+    renderPairs();
     const list=document.getElementById("historyList");
     if(history.length===0){
       list.innerHTML=`<div style="color:var(--muted);font-size:13px;padding:8px">Noch keine Einteilungen gespeichert.</div>`;
