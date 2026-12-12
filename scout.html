@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scouting">
+<meta name="theme-color" content="#ffffff">
 <title>Volleyball Scouting</title>
 <style>
 :root{
@@ -140,7 +144,7 @@ nav{background:var(--soft);padding:4px;border-radius:12px;gap:2px}
 nav button{border:none;background:transparent;color:var(--muted);padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px}
 nav button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08),0 1px 6px rgba(15,23,42,.06)}
 .badge{border:none;background:var(--soft);color:var(--muted);font-weight:600;border-radius:999px;padding:7px 12px}
-.badge.ok{background:#e8f7ee;color:var(--r0)}.badge.err{background:#fdecec;color:var(--r5)}
+.badge.ok{background:#e8f7ee;color:var(--r0)}.badge.fsbtn{margin-left:0}.badge.err{background:#fdecec;color:var(--r5)}
 main{padding:16px 20px}
 h2{font-size:19px;font-weight:700;letter-spacing:-.02em}h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:10px}
 button{border:1px solid transparent;background:var(--soft);color:var(--ink);border-radius:12px;padding:9px 14px;font-weight:500;transition:background .15s,box-shadow .15s,color .15s}
@@ -217,7 +221,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 </style>
 </head>
 <body>
-<header><h1><span class="logo">🏐</span> Scouting</h1><nav id="nav"></nav><button id="syncBadge" class="badge" data-act="tab" data-k="data"></button></header>
+<header><h1><span class="logo">🏐</span> Scouting</h1><nav id="nav"></nav><button id="syncBadge" class="badge" data-act="tab" data-k="data"></button><button id="fsBtn" class="badge fsbtn" data-act="fullscreen" title="Vollbild">⛶ Vollbild</button></header>
 <main id="app"></main>
 <div id="modal" class="modal hidden"></div>
 <script>
@@ -652,6 +656,12 @@ const TABS = [['live','Live'],['matches','Spiele'],['teams','Teams'],['stats','S
 const $app = document.getElementById('app');
 const $modal = document.getElementById('modal');
 
+function updateFsBtn(){
+  const b = document.getElementById('fsBtn'); if (!b) return;
+  const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  b.textContent = on ? '✕ Vollbild beenden' : '⛶ Vollbild';
+}
+document.addEventListener('fullscreenchange', updateFsBtn); document.addEventListener('webkitfullscreenchange', updateFsBtn);
 function render(){
   document.getElementById('nav').innerHTML = TABS.map(([k,l]) =>
     `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-k="${k}">${l}</button>`).join('');
@@ -1709,6 +1719,13 @@ const A = {
     closeModal(); render();
   },
   point: d => pushEv({t:'pt', w: d.w}),
+  fullscreen: () => {
+    const de = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
+    if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const req = de.requestFullscreen || de.webkitRequestFullscreen;
+    if (!req) { alert('Vollbild wird von diesem Browser nicht unterstützt (z. B. iPhone).\n\nTipp: Seite über „Teilen → Zum Home-Bildschirm“ hinzufügen – dann startet die App ohne Browserleiste.'); return; }
+    try { const r = req.call(de); if (r && r.catch) r.catch(() => alert('Vollbild konnte nicht gestartet werden.')); } catch (e) { alert('Vollbild konnte nicht gestartet werden.'); }
+  },
   tacFromLive: () => {
     const m = match(ui.matchId), t = team(m.teamId), st = replay(m).st, T = tacEnsure();
     T.teamId = t.id; T.from = 'live'; T.src = 'live'; T.hist = [];
