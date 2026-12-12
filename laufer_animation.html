@@ -237,7 +237,14 @@ async function fetchLib(k,timeoutMs){
 async function loadLib(k){
   if(libMem[k]){ setStatus(""); return libMem[k]; }
   const ls=readLibLS(k);
-  if(ls){ libMem[k]=ls; setStatus(""); fetchLib(k,45000); return ls; }   // sofort aus dem Speicher, im Hintergrund aktualisieren
+  if(ls){
+    libMem[k]=ls; setStatus("");
+    // sofort aus dem Gerätespeicher anzeigen, im Hintergrund aktualisieren und bei Änderungen neu zeichnen
+    fetchLib(k,45000).then(function(d){
+      if(d && d.length && JSON.stringify(d)!==JSON.stringify(ls) && !isAnimating && (k===CAT_KEYS[currentCat] || k==="grund")) loadAndRender(false);
+    });
+    return ls;
+  }
   setStatus("Läufer werden geladen …");
   const d=await fetchLib(k,45000);
   if(d===null) setStatus("Daten nicht erreichbar – bitte Internetverbindung prüfen und später erneut versuchen.");
