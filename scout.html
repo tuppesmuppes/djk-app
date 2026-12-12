@@ -57,13 +57,12 @@ input.w4{width:70px}
 .bench{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .bench button{padding:6px 10px;font-size:14px}
 .bench button.sel{background:var(--sel);color:var(--sel-ink)}
-.tacwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;align-items:start}
 .tacctl{display:grid;gap:8px}
-.tacedit{flex-wrap:wrap}.tacq{display:grid;gap:8px}.tacstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px}
+.tacedit{flex-wrap:wrap}.tacq{display:grid;gap:8px}.tacstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;position:sticky;z-index:4}
+.tacq.hoch .tacboard{padding:2px 28px}.tacq.hoch #tacsvg{max-height:none}
 .tacstrip .tactools{display:flex;flex-wrap:wrap;gap:6px}.tacstrip .tactools button,.tacstrip .tacedit button{padding:6px 10px}.tacstrip .tacsw{width:34px;height:34px}
 .tacqrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;align-items:start}
 #tacsvg.quer{max-height:calc(100vh - 215px)}.tacctl select{width:100%;margin-top:4px}
-@media (max-width:900px){.tacwrap{grid-template-columns:1fr}}
 .tacboard{padding:2px}#tacsvg{width:100%;max-height:calc(100vh - 92px);display:block;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #tacsvg .tout{fill:#cfd8e3}#tacsvg .tcourt{fill:#e4a96b;stroke:#fff;stroke-width:.08}#tacsvg .tal{stroke:#fff;stroke-width:.06;stroke-dasharray:.3 .15}
 #tacsvg .tnet{stroke:#1d2330;stroke-width:.14}#tacsvg .tz{font-size:1.1px;fill:#fff;opacity:.45;text-anchor:middle;font-weight:700}
@@ -1357,19 +1356,18 @@ function vTaktik(){
         ${t ? `<div class="row"><input id="tacName" placeholder="Name, z. B. L1 Annahme" value="${esc(T.name || '')}"><button class="primary" data-act="tacSave">💾 Speichern</button></div>
         <div class="taclist">${saved.length ? saved.slice().sort((a, b) => a.name.localeCompare(b.name, 'de')).map(x => `<div class="row"><button data-act="tacLoad" data-id="${x.id}">${esc(x.name)}</button><button class="danger small" data-act="tacDel" data-id="${x.id}" aria-label="löschen">✕</button></div>`).join('') : '<span class="small muted">Noch keine Taktik gespeichert.</span>'}</div>`
         : '<span class="small muted">Zum Speichern zuerst unter „Teams“ ein Team anlegen.</span>'}</div>`;
-  if (q) return `<div class="tacq">
+  // Beide Ausrichtungen: Werkzeugleiste über dem Feld (bleibt beim Scrollen oben), übrige Bereiche darunter
+  return `<div class="tacq ${q ? 'quer' : 'hoch'}">
     <div class="card tacstrip">${tools}${colors}${edit}</div>
-    <div class="card tacboard">${tacSvg(T.board, true)}</div>
+    <div class="card tacboard">${tacSvg(T.board, q)}</div>
+    ${q ? '' : '<div class="small muted" style="text-align:center">Zum Scrollen links oder rechts neben dem Feld wischen.</div>'}
     <div class="tacqrow">${ctl}<div class="card">${bench || '<span class="small muted">Kein Team ausgewählt.</span>'}</div>${savedCard}</div></div>`;
-  return `<div class="tacwrap"><div class="card tacboard">${tacSvg(T.board, false)}</div>
-    <div class="tacside">${ctl}
-      <div class="card">${tools}<div style="margin-top:10px">${colors}</div>${bench ? `<div style="margin-top:10px">${bench}</div>` : ''}<div style="margin-top:10px">${edit}</div></div>
-      ${savedCard}</div></div>`;
 }
 // Zeiger-Bedienung auf dem Brett
 function tacBind(){
   const svg = document.getElementById('tacsvg'); if (!svg) return;
   const T = ui.tac, B = T.board;
+  const strip = document.querySelector('.tacstrip'), hd = document.querySelector('header'); if (strip && hd) strip.style.top = hd.offsetHeight + 'px';
   const pt = e => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const v = q.matrixTransform(svg.querySelector('#tacroot').getScreenCTM().inverse()); return [Math.round(Math.min(10.4, Math.max(-0.6, v.x)) * 100) / 100, Math.round(Math.min(18.6, Math.max(-0.6, v.y)) * 100) / 100]; };
   const push = () => { T.hist.push(tacClone(B)); if (T.hist.length > 60) T.hist.shift(); };
   const redraw = () => { const tmp = document.createElement('div'); tmp.innerHTML = tacSvg(B, !!T.quer); svg.innerHTML = tmp.firstElementChild.innerHTML; };
