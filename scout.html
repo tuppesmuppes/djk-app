@@ -1654,7 +1654,7 @@ const A = {
     const p = playerOf(t, id) || {}, k = T.board.own.filter(f => f.x > 9.3).length;
     T.hist.push(tacClone(T.board));
     T.board.own.push({id, label: String(p.num ?? '?'), name: p.name || '', x: 9.85, y: Math.min(18.3, 10.2 + k * 1.5), lib: p.pos === 'L'});
-    render();
+    render(); window.scrollTo(0, 0);   // neuen Spieler auf dem Feld zeigen
   },
   tacBack: () => { ui.tac.from = null; ui.tab = 'live'; render(); },
   tacTool: d => { ui.tac.tool = d.k; render(); },
