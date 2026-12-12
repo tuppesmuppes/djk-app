@@ -59,10 +59,10 @@ input.w4{width:70px}
 .bench button.sel{background:var(--sel);color:var(--sel-ink)}
 .tacctl{display:grid;gap:8px}
 .tacedit{flex-wrap:wrap}.tacq{display:grid;gap:8px}.tacstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;position:sticky;z-index:4}
-.tacq.hoch .tacboard{padding:2px 28px}.tacq.hoch #tacsvg{max-height:none}
+.tacq.hoch .tacboard{padding:2px}
 .tacstrip .tactools{display:flex;flex-wrap:wrap;gap:6px}.tacstrip .tactools button,.tacstrip .tacedit button{padding:6px 10px}.tacstrip .tacsw{width:34px;height:34px}
 .tacqrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;align-items:start}
-#tacsvg.quer{max-height:calc(100vh - 215px)}.tacctl select{width:100%;margin-top:4px}
+.tacctl select{width:100%;margin-top:4px}
 .tacboard{padding:2px}#tacsvg{width:100%;max-height:calc(100vh - 92px);display:block;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #tacsvg .tout{fill:#cfd8e3}#tacsvg .tcourt{fill:#e4a96b;stroke:#fff;stroke-width:.08}#tacsvg .tal{stroke:#fff;stroke-width:.06;stroke-dasharray:.3 .15}
 #tacsvg .tnet{stroke:#1d2330;stroke-width:.14}#tacsvg .tz{font-size:1.1px;fill:#fff;opacity:.45;text-anchor:middle;font-weight:700}
@@ -1360,7 +1360,6 @@ function vTaktik(){
   return `<div class="tacq ${q ? 'quer' : 'hoch'}">
     <div class="card tacstrip">${tools}${colors}${edit}</div>
     <div class="card tacboard">${tacSvg(T.board, q)}</div>
-    ${q ? '' : '<div class="small muted" style="text-align:center">Zum Scrollen links oder rechts neben dem Feld wischen.</div>'}
     <div class="tacqrow">${ctl}<div class="card">${bench || '<span class="small muted">Kein Team ausgewählt.</span>'}</div>${savedCard}</div></div>`;
 }
 // Zeiger-Bedienung auf dem Brett
@@ -1368,6 +1367,9 @@ function tacBind(){
   const svg = document.getElementById('tacsvg'); if (!svg) return;
   const T = ui.tac, B = T.board;
   const strip = document.querySelector('.tacstrip'), hd = document.querySelector('header'); if (strip && hd) strip.style.top = hd.offsetHeight + 'px';
+  // Feld so hoch, dass es unter der Werkzeugleiste vollständig auf den Bildschirm passt
+  const fit = () => { const top = (hd ? hd.offsetHeight : 0) + (strip ? strip.offsetHeight + 16 : 0); svg.style.maxHeight = Math.max(260, window.innerHeight - top - 26) + "px"; };
+  fit(); if (!window.__tacFit) { window.__tacFit = true; window.addEventListener('resize', () => { const s2 = document.getElementById('tacsvg'); if (s2 && ui.tab === 'taktik') render(); }); }
   const pt = e => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const v = q.matrixTransform(svg.querySelector('#tacroot').getScreenCTM().inverse()); return [Math.round(Math.min(10.4, Math.max(-0.6, v.x)) * 100) / 100, Math.round(Math.min(18.6, Math.max(-0.6, v.y)) * 100) / 100]; };
   const push = () => { T.hist.push(tacClone(B)); if (T.hist.length > 60) T.hist.shift(); };
   const redraw = () => { const tmp = document.createElement('div'); tmp.innerHTML = tacSvg(B, !!T.quer); svg.innerHTML = tmp.firstElementChild.innerHTML; };
