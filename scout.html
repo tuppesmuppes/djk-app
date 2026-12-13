@@ -1459,6 +1459,7 @@ function vStats(){
     <div class="printonly">${D.details.map(tableHtml).join('')}</div>
     ${D.ms.length === 1 ? pvCard(D) : ''}
     ${seas ? tableHtml(seas) : ''}
+    ${startRotCard(D)}
     ${D.ms.length > 1 ? `<div class="card noprint"><div class="row">Spielerentwicklung: ${sel('player', pOpts)}</div>${f.player === 'all' ? '<p class="muted small">Spieler wählen, um seine Kennzahlen je Spiel zu sehen.</p>' : dev ? '' : '<p class="muted small">Für diesen Spieler gibt es Aktionen in weniger als zwei Spielen.</p>'}</div>${dev ? tableHtml(dev) : ''}` : ''}
     ${rest.map(tableHtml).join('')}
     <div class="card courts"><div class="row noprint" style="margin-bottom:10px">Flugbahnen für ${sel('player', pOpts)}</div>
@@ -1759,6 +1760,45 @@ function pvSVG(rs, tos, t, opp){
     ${rs.map((r, i) => `<rect class="hit" x="${X(i)}" y="${Tp}" width="${Math.max(2, X(i + 1) - X(i))}" height="${H - Tp - B}"><title>${r.us1}:${r.them1} – Punkt ${r.win === 'us' ? esc(t.name) : esc(opp)}${r.by ? ' (' + esc(pname(t, r.by.p)) + ', ' + SK[r.by.s] + ' ' + esc(r.by.r) + ')' : r.why ? ' (' + esc(WHY_L[r.why]) + ')' : ''}</title></rect>`).join('')}
     <text x="${L}" y="${H - 8}">Ballwechsel 1</text><text x="${W - Rr}" y="${H - 8}" text-anchor="end">${n} Ballwechsel · Stand ${rs[n - 1].us1}:${rs[n - 1].them1}</text>
   </svg>`;
+}
+/* Startrotation-Rechner: Markov-Modell eines Satzes. Je Läufer die Wahrscheinlichkeit, einen Ballwechsel bei
+   Gegner-Aufschlag (Side-out) bzw. eigenem Aufschlag (Break) zu gewinnen – aus den gefilterten Ballwechseln,
+   bei wenigen Daten zum Teamschnitt hin gezogen (k = 8 gedachte Ballwechsel). Nach einem Side-out rotieren wir: L r → L r−1 (L1 → L6). */
+function rotModel(rl){
+  const so = rl.filter(r => r.serve === 'them' && r.rot), br = rl.filter(r => r.serve === 'us' && r.rot), K = 8;
+  const avg = l => l.length ? l.filter(r => r.win === 'us').length / l.length : .5, aS = avg(so), aB = avg(br);
+  return [1,2,3,4,5,6].map(rot => { const s = so.filter(r => r.rot === rot), b = br.filter(r => r.rot === rot);
+    return {rot, nS: s.length, nB: b.length, pS: (s.filter(r => r.win === 'us').length + K * aS) / (s.length + K), pB: (b.filter(r => r.win === 'us').length + K * aB) / (b.length + K)}; });
+}
+function setWinProb(M, startRot, startServe, tgt){
+  const key = (u, t, r, sv) => ((u * 40 + t) * 7 + r) * 2 + (sv === 'us' ? 1 : 0), V = new Float64Array(40 * 40 * 7 * 2);
+  const norm = (u, t) => { if (u >= tgt - 1 && t >= tgt - 1) { const d = u - t; return d === 0 ? [tgt - 1, tgt - 1] : d === 1 ? [tgt, tgt - 1] : d === -1 ? [tgt - 1, tgt] : null; } return [u, t]; };
+  const val = (u, t, r, sv) => { if (u >= tgt && u - t >= 2) return 1; if (t >= tgt && t - u >= 2) return 0; const n = norm(u, t); return V[key(n[0], n[1], r, sv)]; };
+  for (let it = 0; it < 60; it++) {
+    for (let u = tgt; u >= 0; u--) for (let t = tgt; t >= 0; t--) {
+      if ((u >= tgt && u - t >= 2) || (t >= tgt && t - u >= 2)) continue;
+      for (let r = 1; r <= 6; r++) for (const sv of ['us', 'them']) {
+        const p = sv === 'us' ? M[r - 1].pB : M[r - 1].pS, rn = sv === 'us' ? r : (r === 1 ? 6 : r - 1);
+        V[key(u, t, r, sv)] = p * val(u + 1, t, rn, 'us') + (1 - p) * val(u, t + 1, r, 'them');
+      }
+    }
+  }
+  return V[key(0, 0, startRot, startServe)];
+}
+function startRotCard(D){
+  const rl = D.setRallies; if (rl.length < 30) return `<div class="card"><h3>Startrotation-Rechner</h3><p class="muted small">Zu wenige Ballwechsel (${rl.length}) für eine sinnvolle Berechnung – mindestens 30 nötig.</p></div>`;
+  const M = rotModel(rl), P = x => (x * 100).toFixed(1) + ' %', ck = JSON.stringify(M);
+  const res = startRotCard.c && startRotCard.c[0] === ck ? startRotCard.c[1] : M.map(m => ({rot: m.rot, sU: setWinProb(M, m.rot, 'us', 25), sT: setWinProb(M, m.rot, 'them', 25), tU: setWinProb(M, m.rot, 'us', 15), tT: setWinProb(M, m.rot, 'them', 15)}));
+  startRotCard.c = [ck, res];
+  const best = k => Math.max(...res.map(r => r[k])), mark = (r, k) => `${r[k] === best(k) ? '<b>' : ''}${P(r[k])}${r[k] === best(k) ? '</b>' : ''}`;
+  const spread = Math.max(...['sU', 'sT'].map(k => best(k) - Math.min(...res.map(r => r[k]))));
+  return `<div class="card"><h3>Startrotation-Rechner</h3>
+    <p class="muted small">Geschätzte Satzgewinn-Wahrscheinlichkeit je Start-Läufer, berechnet aus Side-out- und Break-Quote jedes Läufers (${rl.length} Ballwechsel, Filter Spiel/Satz). Läufer mit wenigen Ballwechseln werden zum Teamschnitt gezogen. Das Modell nimmt an, dass jeder Läufer immer gleich stark ist und der Gegner keine Rolle spielt – Unterschiede unter ca. 2 Prozentpunkten sind praktisch Zufall.</p>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Start mit</th><th>Satz bis 25 – eigener Aufschlag</th><th>Satz bis 25 – Annahme</th><th>Tie-Break – eigener Aufschlag</th><th>Tie-Break – Annahme</th></tr></thead><tbody>
+    ${res.map(r => `<tr><td>Läufer L${r.rot}</td><td>${mark(r, 'sU')}</td><td>${mark(r, 'sT')}</td><td>${mark(r, 'tU')}</td><td>${mark(r, 'tT')}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small" style="margin-top:8px">${spread < .02 ? 'Die Startrotation macht nach diesen Daten kaum einen Unterschied (Spanne unter 2 Prozentpunkten).' : `Spanne zwischen bester und schlechtester Startrotation: bis zu ${(spread * 100).toFixed(1)} Prozentpunkte.`}</p>
+    <details class="small"><summary>Grundlage je Läufer</summary><div class="tblwrap"><table class="tbl"><thead><tr><th>Läufer</th><th>Side-out (Ballwechsel)</th><th>Break (Ballwechsel)</th></tr></thead><tbody>
+    ${M.map(m => `<tr><td>L${m.rot}</td><td>${P(m.pS)} (${m.nS})</td><td>${P(m.pB)} (${m.nB})</td></tr>`).join('')}</tbody></table></div><p class="muted">Werte nach Glättung; Rohquoten stehen in der Tabelle „Läufer“.</p></details></div>`;
 }
 function pvCard(D){
   const m = D.ms[0], R = replay(m), f = ui.f;
