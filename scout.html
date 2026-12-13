@@ -866,6 +866,7 @@ function vSetup(m, t, st){
     <div class="net">NETZ</div>
     <div class="setup">${COURT_ORDER.map(i => `<label>Position ${ZN[i]}<select id="lz${i}" data-change="suPlayer" data-i="${i}">${opt(lu[i])}</select>
       <span class="small muted">spielt als</span><select id="lr${i}"><option value="">–</option>${posOptions(lu[i] ? ((prev && prev.roles && prev.roles[lu[i]]) || posOf(t, lu[i])) : '')}</select></label>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button data-act="suRot">↻ Rotation +1</button><span class="small muted">rotiert die eingestellten Spieler im Uhrzeigersinn (II → I, I → VI …)</span></div>
     <p class="muted small">„spielt als“ = Position in diesem Spiel. Vorausgewählt ist die Position aus der Teamliste – nur ändern, wenn jemand heute eine andere Position spielt. Die Teamliste und andere Spiele bleiben unverändert.</p>
     <div class="row" style="margin-top:14px">
       <label class="row">Libero <select id="suLib">${opt(defLib, 'kein Libero')}</select></label>
@@ -1873,6 +1874,11 @@ const A = {
   },
   tacBack: () => { ui.tac.from = null; ui.tab = 'live'; render(); },
   tacTool: d => { ui.tac.tool = d.k; render(); },
+  suRot: () => {
+    // Rotation +1: wer auf II steht, kommt auf I usw. (Zone i+1 ← Zone i+2); „spielt als“ wandert mit
+    const ids = [0,1,2,3,4,5].map(i => document.getElementById('lz' + i).value), roles = [0,1,2,3,4,5].map(i => document.getElementById('lr' + i).value);
+    [0,1,2,3,4,5].forEach(i => { document.getElementById('lz' + i).value = ids[(i + 1) % 6]; document.getElementById('lr' + i).value = roles[(i + 1) % 6]; });
+  },
   tacPal: () => { ui.tac.pal = !ui.tac.pal; render(); },
   tacDelItem: () => {
     const T = ui.tac, i = T.delIt; if (i == null || !T.board.items || !T.board.items[i]) return;
