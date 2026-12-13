@@ -194,9 +194,26 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 .tacstrip .tacsws{padding:0 6px;border-left:1px solid var(--line);border-right:1px solid var(--line);gap:6px}
 .tacsw{border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}.tacsw.on{box-shadow:0 0 0 2px var(--ink)}
 .tacboard{padding:0;overflow:hidden}
-#tacsvg .tout{fill:var(--court-out)}#tacsvg .tcourt{fill:var(--court);stroke:#fff;stroke-width:.06}
-#tacsvg .tal{stroke:#fff;stroke-width:.05;stroke-dasharray:.25 .15}#tacsvg .tnet{stroke:var(--ink);stroke-width:.1;stroke-linecap:round}
-#tacsvg .tz{fill:#c9a988;opacity:.55;font-weight:600}
+#tacsvg .tout{fill:#5b8ec6}#tacsvg .tcourt{fill:#5b8ec6;stroke:#fff;stroke-width:.08}
+#tacsvg .tal{stroke:#fff;stroke-width:.06}#tacsvg .tnet{stroke:#fff;stroke-width:.12;stroke-linecap:round}
+#tacsvg .tz{fill:#fff;opacity:.28;font-weight:600}
+.tacboard{background:#5b8ec6;border-color:#5b8ec6}
+.tacstage{position:relative}
+.tacpal{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:6px 4px;background:rgba(51,85,128,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:12px;max-height:calc(100% - 16px);overflow-y:auto;z-index:2}
+.tacpal.left{left:8px}.tacpal.right{right:8px}
+.tacpk{width:52px;height:46px;padding:3px;background:transparent!important;border:none;border-radius:10px;touch-action:none}
+.tacpk:where(:hover){background:rgba(255,255,255,.15)!important}
+.tacpi{width:100%;height:100%;display:block;overflow:visible;pointer-events:none}
+.tacghost{position:fixed;z-index:50;transform:translate(-50%,-50%);pointer-events:none;opacity:.9;width:60px;height:54px}
+.tacdel{position:absolute;transform:translate(-50%,calc(-100% - 6px));z-index:3}
+.tacdel button{background:#dc2626;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);font-weight:600;padding:8px 14px}
+#tacsvg .titem{cursor:grab}
+#tacsvg{-webkit-touch-callout:none}
+.tacstrip{background:#111827;border-color:#111827}
+.tacstrip .tactools button,.tacstrip .tacedit button{color:#e5e7eb}
+.tacstrip .tactools button:where(:hover),.tacstrip .tacedit button:where(:hover:not(:disabled)){background:rgba(255,255,255,.1)}
+.tacstrip .tactools button.on,.tacstrip .tacedit button.on{background:#fff!important;color:#111827}
+.tacstrip .tacsws{border-color:rgba(255,255,255,.15)}.tacstrip .tacsw{border-color:#111827}.tacstrip .tacsw.on{box-shadow:0 0 0 2px #fff}
 #tacsvg .town{fill:var(--accent);stroke:#fff;stroke-width:.07}#tacsvg .topp{fill:#ef4444;stroke:#fff;stroke-width:.07}#tacsvg .tlib{fill:#f59e0b;stroke:#fff;stroke-width:.07}
 #tacsvg .tn{font-weight:700}#tacsvg .tnm{font-weight:600;fill:var(--ink)}
 #tacsvg .tball{fill:#fff;stroke:var(--ink);stroke-width:.05}#tacsvg .tbl{stroke:var(--accent)}
@@ -1373,9 +1390,34 @@ const tacClone = o => JSON.parse(JSON.stringify(o));
 // Eigene Figuren aus Rotationszonen (Spezialpositionen der Rotation), Gegner gespiegelt
 const tacOwnXY = zone => [SPOT[zone][0] * 9, 9 + SPOT[zone][1] * 9];
 const tacOppXY = zone => [9 - SPOT[zone][0] * 9, 9 - SPOT[zone][1] * 9];
+// Trainingsutensilien: [Schlüssel, Bezeichnung, SVG-Zeichnung um (0,0) in Metern]
+const TAC_SHIRT = c => `<path d="M-.42 -.28L-.2 -.38Q0 -.3 .2 -.38L.42 -.28L.5 -.05L.3 0V.42H-.3V0L-.5 -.05Z" fill="${c}" stroke="#fff" stroke-width=".05" stroke-linejoin="round"/><circle cy="-.42" r=".14" fill="#f2c9a0" stroke="#fff" stroke-width=".04"/>`;
+const TAC_CONE = c => `<path d="M0 -.42L.24 .26H-.24Z" fill="${c}"/><ellipse cy=".28" rx=".38" ry=".1" fill="${c}"/><path d="M-.12 -.08H.12M-.17 .08H.17" stroke="#fff" stroke-width=".05" opacity=".7"/>`;
+const TAC_DISC = c => `<path d="M-.4 .1Q0 -.36 .4 .1Z" fill="${c}"/><ellipse cy=".1" rx=".4" ry=".08" fill="${c}"/>`;
+const TAC_BALLG = (r = .3) => `<circle r="${r}" fill="#fff" stroke="#1d4ed8" stroke-width=".04"/><path d="M${-r} 0Q0 ${-r * .7} ${r} 0M0 ${-r}Q${r * .55} 0 0 ${r}" fill="none" stroke="#f2c200" stroke-width=".07"/><path d="M${-r * .6} ${-r * .8}Q${-r * .2} 0 ${-r * .6} ${r * .8}" fill="none" stroke="#1d4ed8" stroke-width=".06"/>`;
+const TAC_ITEMS = {
+  left: [
+    ['shirt_y', 'Spieler gelb', TAC_SHIRT('#f2c200')], ['shirt_r', 'Spieler rot', TAC_SHIRT('#dc2626')], ['shirt_b', 'Spieler blau', TAC_SHIRT('#2563eb')],
+    ['shirt_s', 'Trainer / Schiri', TAC_SHIRT('#f2c200') + '<path d="M-.08 0V.42M.08 0V.42" stroke="#dc2626" stroke-width=".05"/>'],
+    ['hoop_y', 'Reifen gelb', '<ellipse rx=".42" ry=".24" fill="none" stroke="#f2c200" stroke-width=".07"/>'], ['hoop_b', 'Reifen blau', '<ellipse rx=".42" ry=".24" fill="none" stroke="#2563eb" stroke-width=".07"/>'],
+    ['hurdle', 'Hürde', '<path d="M-.36 -.34V.3M.36 -.34V.3M-.36 -.14H.36" stroke="#f2c200" stroke-width=".07" stroke-linecap="round"/><ellipse cx="-.36" cy=".32" rx=".12" ry=".05" fill="#f2c200"/><ellipse cx=".36" cy=".32" rx=".12" ry=".05" fill="#f2c200"/>'],
+    ['bar', 'Stange', '<path d="M-.4 0H.4" stroke="#f2c200" stroke-width=".07"/><circle cx="-.4" r=".09" fill="#dc2626"/><circle cx=".4" r=".09" fill="#dc2626"/>'],
+    ['arc', 'Bogen', '<path d="M-.38 .26V0A.38 .38 0 0 1 .38 0V.26" fill="none" stroke="#f2c200" stroke-width=".07"/>'],
+    ['ball2', 'Ball', TAC_BALLG()], ['text', 'Text', '<rect x="-.36" y="-.3" width=".72" height=".6" rx=".06" fill="none" stroke="#f2c200" stroke-width=".06"/><text y=".19" text-anchor="middle" font-size=".52" font-weight="700" fill="#1d2330">T</text>']],
+  right: [
+    ['ball3', 'Ball', TAC_BALLG()], ['cone_y', 'Hütchen gelb', TAC_CONE('#f2c200')], ['cone_r', 'Hütchen rot', TAC_CONE('#dc2626')], ['cone_b', 'Hütchen blau', TAC_CONE('#2563eb')],
+    ['disc_y', 'Markierungsteller gelb', TAC_DISC('#f2c200')], ['disc_r', 'Markierungsteller rot', TAC_DISC('#dc2626')], ['disc_b', 'Markierungsteller blau', TAC_DISC('#2563eb')],
+    ['pole', 'Slalomstange', '<path d="M0 -.42V.3" stroke="#f2c200" stroke-width=".06" stroke-linecap="round"/><ellipse cy=".32" rx=".14" ry=".05" fill="#f2c200"/>'],
+    ['ladder', 'Koordinationsleiter', '<path d="M-.3 -.42V.42M.3 -.42V.42M-.3 -.28H.3M-.3 -.09H.3M-.3 .1H.3M-.3 .29H.3" stroke="#f2c200" stroke-width=".05"/><path d="M-.3 -.42V.42M.3 -.42V.42" stroke="#1d2330" stroke-width=".02"/>'],
+    ['mat', 'Matte', '<rect x="-.28" y="-.44" width=".56" height=".88" rx=".07" fill="#ef4444" stroke="#1d2330" stroke-width=".03"/>'],
+    ['ring', 'Ring', '<circle r=".34" fill="none" stroke="#f2c200" stroke-width=".07"/>'],
+    ['box', 'Kasten', '<path d="M-.32 -.28H.32L.4 .34H-.4Z" fill="none" stroke="#475569" stroke-width=".05"/><path d="M-.32 -.28L-.24 -.4H.24L.32 -.28M-.37 .05H.37" fill="none" stroke="#475569" stroke-width=".04"/>']]
+};
+const TAC_ITEM_MAP = Object.fromEntries([...TAC_ITEMS.left, ...TAC_ITEMS.right].map(([k, l, g]) => [k, {l, g}]));
+const tacPalIcon = k => `<svg viewBox="-.55 -.55 1.1 1.1" class="tacpi">${TAC_ITEM_MAP[k].g}</svg>`;
 function tacDefaultBoard(own){
   return {own: own || [1,2,3,4,5,6].map(z => ({id: 'z' + z, label: ZN[z - 1], name: '', x: tacOwnXY(z)[0], y: tacOwnXY(z)[1]})),
-    opp: [1,2,3,4,5,6].map(z => ({n: z, x: tacOppXY(z)[0], y: tacOppXY(z)[1]})), ball: {x: 4.5, y: 9.9}, draw: []};
+    opp: [1,2,3,4,5,6].map(z => ({n: z, x: tacOppXY(z)[0], y: tacOppXY(z)[1]})), ball: {x: 4.5, y: 9.9}, draw: [], items: []};
 }
 // Eigene Figuren aus einer Aufstellung (lineup in Zonenreihenfolge I–VI, optional Libero)
 function tacOwnFromLineup(t, lineup, libId){
@@ -1407,13 +1449,14 @@ function tacSvg(b, quer){
   }).join('');
   const own = b.own.map((f, i) => `<g data-k="own" data-i="${i}" class="tfig"><circle cx="${f.x}" cy="${f.y}" r=".55" class="${f.lib ? 'tlib' : 'town'}"/>${tx(f.x, f.y, .2, 'tn', esc(f.label))}${f.name ? tx(f.x, f.y, 1, 'tnm', esc(f.name)) : ''}</g>`).join('');
   const opp = b.opp.map((f, i) => `<g data-k="opp" data-i="${i}" class="tfig"><circle cx="${f.x}" cy="${f.y}" r=".55" class="topp"/>${tx(f.x, f.y, .2, 'tn', f.n)}</g>`).join('');
+  const items = (b.items || []).map((it, i) => TAC_ITEM_MAP[it.k] ? `<g data-it="${i}" class="titem" transform="translate(${it.x} ${it.y})${quer ? ' rotate(-90)' : ''}"><rect x="-.55" y="-.55" width="1.1" height="1.1" fill="transparent"/>${TAC_ITEM_MAP[it.k].g}</g>` : '').join('');
   const ball = `<g data-k="ball" class="tfig"><circle cx="${b.ball.x}" cy="${b.ball.y}" r=".32" class="tball"/><path d="M${b.ball.x - .32} ${b.ball.y}Q${b.ball.x} ${b.ball.y - .2} ${b.ball.x + .32} ${b.ball.y}M${b.ball.x} ${b.ball.y - .32}Q${b.ball.x + .18} ${b.ball.y} ${b.ball.x} ${b.ball.y + .32}" class="tbl"/></g>`;
   return `<svg id="tacsvg" viewBox="${quer ? '-0.8 -1.4 19.6 11.8' : '-1.4 -0.8 11.8 19.6'}" class="${quer ? 'quer' : ''}" xmlns="http://www.w3.org/2000/svg">
     <defs>${TAC_COLORS.map((c, i) => `<marker id="tarr${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>
     <g id="tacroot" ${quer ? 'transform="matrix(0 1 -1 0 18 0)"' : ''}>
     <rect x="-1.4" y="-0.8" width="11.8" height="19.6" class="tout"/><rect x="0" y="0" width="9" height="18" class="tcourt"/>
     ${ln(0, 6, 9, 6, 'tal')}${ln(0, 12, 9, 12, 'tal')}${zones}${ln(-1, 9, 10, 9, 'tnet')}
-    <g id="tacdraw">${draw}</g><g id="tacfig">${opp}${own}${ball}</g></g></svg>`;
+    <g id="tacitems">${items}</g><g id="tacdraw">${draw}</g><g id="tacfig">${opp}${own}${ball}</g></g></svg>`;
 }
 function vTaktik(){
   const T = tacEnsure(), t = team(T.teamId), q = !!T.quer;
@@ -1426,7 +1469,8 @@ function vTaktik(){
       <span class="small muted">Scouting-Daten und Spielstand bleiben unverändert.</span></div></div>`;
   const tools = `<div class="tactools">${TAC_TOOLS.map(([k, l]) => `<button class="${T.tool === k ? 'on' : ''}" data-act="tacTool" data-k="${k}">${l}</button>`).join('')}</div>`;
   const colors = `<div class="row tacsws">${TAC_COLORS.map(c => `<button class="tacsw ${T.color === c ? 'on' : ''}" style="background:${c}" data-act="tacColor" data-c="${c}" aria-label="Farbe"></button>`).join('')}</div>`;
-  const edit = `<div class="row tacedit"><button data-act="tacUndo" ${T.hist.length ? '' : 'disabled'}>↶ Rückgängig</button><button data-act="tacClear">🗑 Zeichnungen</button><button data-act="tacReset">↺ Positionen</button><button data-act="tacQuer">${q ? '▯ Feld hochkant' : '▭ Feld quer'}</button></div>`;
+  const pal = side => `<div class="tacpal ${side}">${TAC_ITEMS[side].map(([k, l]) => `<button class="tacpk" data-pk="${k}" title="${esc(l)}" aria-label="${esc(l)}">${tacPalIcon(k)}</button>`).join('')}</div>`;
+  const edit = `<div class="row tacedit"><button data-act="tacPal" class="${T.pal ? 'on' : ''}">🧰 Utensilien</button><button data-act="tacUndo" ${T.hist.length ? '' : 'disabled'}>↶ Rückgängig</button><button data-act="tacClear">🗑 Zeichnungen</button><button data-act="tacReset">↺ Positionen</button><button data-act="tacQuer">${q ? '▯ Feld hochkant' : '▭ Feld quer'}</button></div>`;
   const bench = t ? (() => { const on = new Set(T.board.own.map(f => f.id)), list = t.players.filter(p => !on.has(p.id)).sort((a, b) => a.num - b.num);
     return `<div class="row"><select id="tacBench"><option value="">Spieler aufs Feld holen …</option>${list.map(p => `<option value="${p.id}">#${p.num} ${esc(p.name)}</option>`).join('')}</select><button data-act="tacAdd" ${list.length ? '' : 'disabled'}>+ aufs Feld</button></div>
     <div class="small muted" style="margin-top:4px">Vom Feld nehmen: Radierer wählen und Spieler antippen. Text verschieben: mit „Bewegen“ ziehen.</div>`; })() : '';
@@ -1437,7 +1481,7 @@ function vTaktik(){
   // Beide Ausrichtungen: Werkzeugleiste über dem Feld (bleibt beim Scrollen oben), übrige Bereiche darunter
   return `<div class="tacq ${q ? 'quer' : 'hoch'}">
     <div class="card tacstrip">${tools}${colors}${edit}</div>
-    <div class="card tacboard">${tacSvg(T.board, q)}</div>
+    <div class="card tacboard"><div class="tacstage">${tacSvg(T.board, q)}${T.pal ? pal('left') + pal('right') : ''}<div class="tacdel" hidden><button data-act="tacDelItem">🗑 Löschen</button></div></div></div>
     <div class="tacqrow">${ctl}<div class="card">${bench || '<span class="small muted">Kein Team ausgewählt.</span>'}</div>${savedCard}</div></div>`;
 }
 // Zeiger-Bedienung auf dem Brett
@@ -1451,9 +1495,47 @@ function tacBind(){
   const pt = e => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const v = q.matrixTransform(svg.querySelector('#tacroot').getScreenCTM().inverse()); return [Math.round(Math.min(10.3, Math.max(-1.3, v.x)) * 100) / 100, Math.round(Math.min(18.6, Math.max(-0.6, v.y)) * 100) / 100]; };
   const push = () => { T.hist.push(tacClone(B)); if (T.hist.length > 60) T.hist.shift(); };
   const redraw = () => { const tmp = document.createElement('div'); tmp.innerHTML = tacSvg(B, !!T.quer); svg.innerHTML = tmp.firstElementChild.innerHTML; };
-  let act = null;
+  let act = null, lp = null;
+  if (!B.items) B.items = [];
+  const delBox = document.querySelector('.tacdel'), stage = document.querySelector('.tacstage');
+  const hideDel = () => { if (delBox) delBox.hidden = true; T.delIt = null; };
+  const showDel = i => {
+    const el = svg.querySelector(`[data-it="${i}"]`); if (!el || !delBox) return;
+    const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    delBox.style.left = (r.left + r.width / 2 - sr.left) + 'px'; delBox.style.top = (r.top - sr.top) + 'px';
+    delBox.hidden = false; T.delIt = i;
+  };
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+  // Utensil aus einer Leiste aufs Feld ziehen (oder antippen → Feldmitte der eigenen Hälfte)
+  document.querySelectorAll('.tacpk').forEach(btn => btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); hideDel();
+    const k = btn.dataset.pk, ghost = btn.cloneNode(true); ghost.classList.add('tacghost'); document.body.appendChild(ghost);
+    const place = ev => { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
+    place(e); let moved = false; const x0 = e.clientX, y0 = e.clientY;
+    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) moved = true; place(ev); };
+    const up = ev => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); ghost.remove();
+      const r = svg.getBoundingClientRect();
+      const onBoard = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom && !ev.target.closest('.tacpal');
+      if (moved && !onBoard) return;
+      const p = moved ? pt(ev) : [4.5, 13.5];
+      if (k === 'text') { const txt = (prompt('Text:') || '').trim(); if (!txt) return; push(); B.draw.push({t: 'text', c: T.color, p: [p], s: txt.slice(0, 40)}); }
+      else { push(); B.items.push({k, x: p[0], y: p[1]}); }
+      redraw(); refreshUndo();
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }));
   svg.addEventListener('pointerdown', e => {
-    e.preventDefault(); const p = pt(e);
+    e.preventDefault(); const p = pt(e); hideDel();
+    const itEl = e.target.closest('[data-it]');
+    if (itEl && (T.tool === 'move' || T.tool === 'erase')) {
+      const i = +itEl.dataset.it, it = B.items[i];
+      if (T.tool === 'erase') { push(); B.items.splice(i, 1); redraw(); refreshUndo(); return; }
+      push(); act = {obj: it, dx: it.x - p[0], dy: it.y - p[1], it: i, p0: p};
+      lp = setTimeout(() => { if (act && act.it === i && !act.moved) { T.hist.pop(); act = null; showDel(i); } }, 550);   // langes Drücken
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
     if (T.tool === 'move') {
       const tx = e.target.closest('[data-di]');
       if (tx && B.draw[+tx.dataset.di].t === 'text') { const d = B.draw[+tx.dataset.di]; push(); act = {obj: {get x(){ return d.p[0][0]; }, set x(v){ d.p[0][0] = v; }, get y(){ return d.p[0][1]; }, set y(v){ d.p[0][1] = v; }}, dx: d.p[0][0] - p[0], dy: d.p[0][1] - p[1]}; try { svg.setPointerCapture(e.pointerId); } catch (err) {} return; }
@@ -1475,13 +1557,16 @@ function tacBind(){
   });
   svg.addEventListener('pointermove', e => {
     if (!act) return; const p = pt(e);
+    if (act.it != null && !act.moved) { if (Math.hypot(p[0] - act.p0[0], p[1] - act.p0[1]) < .2) return; act.moved = true; clearTimeout(lp); }
     if (act.obj) { act.obj.x = Math.round((p[0] + act.dx) * 100) / 100; act.obj.y = Math.round((p[1] + act.dy) * 100) / 100; }
     else if (act.d.t === 'pen') { const l = act.d.p[act.d.p.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .12) act.d.p.push(p); }
     else act.d.p[1] = p;
     redraw();
   });
   const end = () => {
+    clearTimeout(lp);
     if (!act) return;
+    if (act.it != null && !act.moved) { T.hist.pop(); act = null; return; }
     if (act.d && act.d.t !== 'pen' && Math.hypot(act.d.p[1][0] - act.d.p[0][0], act.d.p[1][1] - act.d.p[0][1]) < .3) { B.draw.pop(); T.hist.pop(); redraw(); }
     act = null; refreshUndo();
   };
@@ -1743,6 +1828,11 @@ const A = {
   },
   tacBack: () => { ui.tac.from = null; ui.tab = 'live'; render(); },
   tacTool: d => { ui.tac.tool = d.k; render(); },
+  tacPal: () => { ui.tac.pal = !ui.tac.pal; render(); },
+  tacDelItem: () => {
+    const T = ui.tac, i = T.delIt; if (i == null || !T.board.items || !T.board.items[i]) return;
+    T.hist.push(tacClone(T.board)); T.board.items.splice(i, 1); T.delIt = null; render();
+  },
   tacQuer: () => { ui.tac.quer = !ui.tac.quer; try { localStorage.setItem('vbscout_tac_quer', ui.tac.quer ? '1' : '0'); } catch (e) {} render(); },
   tacColor: d => { ui.tac.color = d.c; render(); },
   tacUndo: () => { const T = ui.tac; if (T.hist.length) { T.board = T.hist.pop(); render(); } },
