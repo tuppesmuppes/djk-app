@@ -80,6 +80,7 @@ input.w4{width:70px}
 .tactools{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tactools button.on{background:var(--sel);color:var(--sel-ink);border-color:#d9a900}
 .tacsw{width:40px;height:40px;border-radius:50%;padding:0;border:3px solid transparent}.tacsw.on{border-color:var(--ink)}
 .taclist{display:grid;gap:6px;margin-top:10px}.taclist .row{flex-wrap:nowrap}.taclist button:first-child{flex:1;text-align:left}
+.whyrow{display:grid;gap:8px}.whyrow button{height:52px;font-weight:600}
 .blkrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.blkrow button{height:64px;font-size:22px;font-weight:800}
 .skills{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .skills button{height:58px;font-weight:700}
@@ -276,6 +277,11 @@ const POINT = {
   S:{'#':'us','=':'them'}, R:{'=':'them'}, E:{'=':'them'}, F:{'#':'us','=':'them'},
   A:{'#':'us','/':'them','=':'them'}, B:{'#':'us','/':'them','=':'them'}, D:{'=':'them'}
 };
+// Grund bei Punkten ohne eigene Aktion
+const WHY = {us: [['g_serr', 'Gegner-Aufschlagfehler'], ['g_aerr', 'Gegner-Angriffsfehler'], ['g_err', 'Gegner-Fehler (Netz, Übertritt …)']],
+  them: [['g_kill', 'Gegner-Angriffspunkt'], ['g_ace', 'Gegner-Ass'], ['g_block', 'Gegner-Blockpunkt']]};
+const WHY_L = Object.fromEntries([...WHY.us, ...WHY.them]);
+const whyText = (w, why) => WHY_L[why] || (w === 'us' ? 'ohne eigene Aktion (Grund nicht angegeben)' : 'ohne eigene Aktion (Grund nicht angegeben)');
 const POS = {Z:'Zuspiel', AA:'Außen', D:'Diagonal', MB:'Mitte', L:'Libero', U:'Universal'};
 const ZN = ['I','II','III','IV','V','VI'];
 const COURT_ORDER = [3,2,1,4,5,0]; // Anzeige: IV III II / V VI I
@@ -610,7 +616,7 @@ function replay(m){
   const rotate = () => { const o = st.lineup; st.lineup = o.map((_, i) => o[(i + 1) % 6]); };
   const award = (w, a) => {
     a.win = w;
-    const rl = {set:a.set, rot:a.rot, serve:a.serve, win:w, ri:st.ri++, us0:a.us, them0:a.them, by:a.t === 'act' ? a : null};
+    const rl = {set:a.set, rot:a.rot, serve:a.serve, win:w, ri:st.ri++, us0:a.us, them0:a.them, by:a.t === 'act' ? a : null, why:a.t === 'pt' ? (a.why || null) : null};
     rallies.push(rl);
     if (w === 'us') { st.us++; if (st.serve === 'them') { rotate(); st.serve = 'us'; } }
     else { st.them++; st.serve = 'them'; }
@@ -848,7 +854,7 @@ function logText(a, t){
   switch (a.t) {
     case 'set': return `<b>Satz ${a.set} gestartet</b>`;
     case 'act': return sc + `${esc(pname(t, a.p))} · ${SK[a.s]} <b>${esc(a.r)}</b>${trajOf(a) ? ' ↗' : ''}` + win;
-    case 'pt': return sc + 'Punkt ohne Aktion' + win;
+    case 'pt': return sc + (a.why ? esc(WHY_L[a.why]) : 'Punkt ohne Aktion') + win;
     case 'libOff': return sc + '<b>Libero-Automatik aus</b> – Libero nur noch per Wechsel';
     case 'sub': return sc + `Wechsel: ${esc(pname(t, a.in))} für ${esc(pname(t, a.out))}`;
     case 'lib': return sc + `Libero für ${esc(pname(t, a.out))}`;
@@ -937,6 +943,11 @@ function statData(){
   tables.push(serveZoneTable(acts.filter(a => a.s === 'S')));
   tables.push(...systemTables(t, acts));
   tables.push(...fbsoTables(acts, rallies), ...phaseTables(acts, rallies));
+  { // Punkte ohne eigene Aktion nach Grund
+    const no = rallies.filter(r => !r.by), cnt = (w, k) => no.filter(r => r.win === w && (k ? r.why === k : !r.why)).length;
+    if (no.length) tables.push({title: 'Punkte ohne eigene Aktion nach Grund', sheet: 'Punkte ohne Aktion', head: ['Punkt für', 'Grund', 'Anzahl', 'Anteil'],
+      rows: [...['us', 'them'].flatMap(w => [...WHY[w].map(([k, l]) => [w === 'us' ? t.name : 'Gegner', l, cnt(w, k), pct(cnt(w, k), no.length)]), [w === 'us' ? t.name : 'Gegner', 'ohne Angabe', cnt(w, null), pct(cnt(w, null), no.length)]]), ['Gesamt', '', no.length, '100%']], totalLast: true});
+  }
   const blkT = blockerTable(t, acts, null); if (blkT) tables.push(blkT);
   const fcT = firstContactTeamTable(t, acts, pids); if (fcT) tables.push(fcT);
   const multi = pids.filter(p => new Set(acts.filter(a => a.p === p).map(a => a.role)).size > 1);
@@ -1444,7 +1455,7 @@ function tacOwnFromLineup(t, lineup, libId){
 function lastPointHtml(m, t, R){
   const r = (R || replay(m)).rallies.slice(-1)[0]; if (!r) return '';
   const who = r.win === 'us' ? esc(t.name) : esc(m.opponent), b = r.by;
-  const how = b ? `${esc(pname(t, b.p))} · ${SK[b.s]} <b>${esc(b.r)}</b> <span class="muted">(${esc(RL[b.s][RT.indexOf(b.r)])})</span>` : '<span class="muted">ohne eigene Aktion</span>';
+  const how = b ? `${esc(pname(t, b.p))} · ${SK[b.s]} <b>${esc(b.r)}</b> <span class="muted">(${esc(RL[b.s][RT.indexOf(b.r)])})</span>` : (r.why ? esc(WHY_L[r.why]) : '<span class="muted">ohne eigene Aktion</span>');
   return `<span class="lp-who ${r.win === 'us' ? 'w-us' : 'w-them'}">Punkt ${who}</span> ${how}`;
 }
 function tacOwnFromMatch(m, t){
@@ -1654,6 +1665,14 @@ function vData(){
 }
 
 /* ---------- Flugbahn-Erfassung (Wischen) ---------- */
+// Grund für einen Punkt ohne eigene Aktion (ein Tipp)
+function openWhy(w, label, done){
+  ui.whyDone = done;
+  $modal.innerHTML = `<div class="modal-box"><h3>Punkt ${esc(label)}</h3><p>Wie ist der Punkt entstanden?</p>
+    <div class="whyrow">${WHY[w].map(([k, l]) => `<button class="primary" data-act="whyPick" data-k="${k}">${esc(l)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px;justify-content:space-between"><button data-act="whyPick" data-k="">ohne Angabe</button><button class="danger" data-act="whyCancel">Abbrechen</button></div></div>`;
+  $modal.classList.remove('hidden');
+}
 // Anzahl gegnerischer Blockspieler beim eigenen Angriff (ein Tipp)
 function openBlk(ev){
   const t = team(match(ui.matchId).teamId);
@@ -1841,7 +1860,9 @@ const A = {
     if (ev && ev.t === 'act') { ev.p = d.id; save(); }
     closeModal(); render();
   },
-  point: d => pushEv({t:'pt', w: d.w}),
+  point: d => { const m = match(ui.matchId), t = team(m.teamId); openWhy(d.w, d.w === 'us' ? t.name : m.opponent, why => pushEv(why ? {t:'pt', w: d.w, why} : {t:'pt', w: d.w})); },
+  whyPick: d => { const f = ui.whyDone; ui.whyDone = null; closeModal(); if (f) f(d.k || null); },
+  whyCancel: () => { ui.whyDone = null; closeModal(); },
   fullscreen: () => {
     const de = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
     if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -1867,10 +1888,12 @@ const A = {
     const m = match(ui.matchId), T = ui.tac; if (!m) return;
     const t = team(m.teamId), st = replay(m).st;
     if (st.set === 0 || st.setOver || st.matchOver) { alert('Satz beendet – bitte im Live-Scouting den nächsten Satz starten.'); return; }
-    m.events.push({t: 'pt', w: d.w}); save();
-    const own = tacOwnFromMatch(m, t);   // Läufer und Aufstellung wie beim Scouten nachführen
-    if (own) { T.hist.push(tacClone(T.board)); T.liveOwn = own; T.src = 'live'; T.board.own = tacClone(own); }
-    render();
+    openWhy(d.w, d.w === 'us' ? t.name : m.opponent, why => {
+      m.events.push(why ? {t: 'pt', w: d.w, why} : {t: 'pt', w: d.w}); save();
+      const own = tacOwnFromMatch(m, t);   // Läufer und Aufstellung wie beim Scouten nachführen
+      if (own) { T.hist.push(tacClone(T.board)); T.liveOwn = own; T.src = 'live'; T.board.own = tacClone(own); }
+      render();
+    });
   },
   tacPointUndo: () => {
     const m = match(ui.matchId), T = ui.tac; if (!m || !m.events.length || m.events[m.events.length - 1].t !== 'pt') return;
@@ -1968,7 +1991,7 @@ const A = {
       const m = match(a.mid);
       if (a.t === 'pt') { // Punkt ohne eigene Aktion (z. B. Gegnerfehler, Gegnerpunkt ohne Ballkontakt)
         raw.push([m.opponent, fmtDate(m.date), a.set, a.us + ':' + a.them, after(a), a.rot ? 'L' + a.rot : '', '', '', '', '', 'Punkt ohne eigene Aktion', '',
-          a.w === 'us' ? 'für uns (z. B. Gegnerfehler)' : 'für Gegner', a.w === 'us' ? 'wir' : 'Gegner', '', '', '', '', '', '', '', '', '', '']);
+          a.why ? WHY_L[a.why] : (a.w === 'us' ? 'für uns (z. B. Gegnerfehler)' : 'für Gegner'), a.w === 'us' ? 'wir' : 'Gegner', '', '', '', '', '', '', '', '', '', '']);
         return;
       }
       raw.push([m.opponent, fmtDate(m.date), a.set, a.us + ':' + a.them, a.win ? after(a) : '', a.rot ? 'L' + a.rot : '', pname(D.t, a.p), POS[a.role] || '', a.zone ? ZN[a.zone - 1] : '',
@@ -1987,7 +2010,7 @@ const A = {
       const m = match(r.mid), b = r.by;
       ral.push([m.opponent, fmtDate(m.date), r.set, r.us0 + ':' + r.them0, r.us1 + ':' + r.them1, r.rot ? 'L' + r.rot : '',
         r.serve === 'us' ? 'wir' : 'Gegner', r.serve === 'us' ? 'Break-Chance' : 'Side-out-Chance', r.win === 'us' ? 'wir' : 'Gegner',
-        b ? pname(D.t, b.p) + ' · ' + SK[b.s] + ' ' + b.r + ' (' + RL[b.s][RT.indexOf(b.r)] + ')' : (r.win === 'us' ? 'ohne eigene Aktion (z. B. Gegnerfehler)' : 'ohne eigene Aktion'),
+        b ? pname(D.t, b.p) + ' · ' + SK[b.s] + ' ' + b.r + ' (' + RL[b.s][RT.indexOf(b.r)] + ')' : (r.why ? WHY_L[r.why] : (r.win === 'us' ? 'ohne eigene Aktion (z. B. Gegnerfehler)' : 'ohne eigene Aktion')),
         nAct[r.mid + '|' + r.ri] || 0]);
     });
     // Sätze: Endstand aus allen Ballwechseln (unabhängig vom Läufer-Filter)
