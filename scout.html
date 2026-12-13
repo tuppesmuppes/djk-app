@@ -1002,6 +1002,11 @@ function statData(){
   // Zuspiel → Angriff je Zuspieler
   const setters = pids.filter(p => by(p, 'E').length);
   setters.forEach(p => tables.push(...setterTables(t, acts, p, zoneGroups)));
+  const D0 = {t, ms, acts, rallies};
+  const seas = seasonTable(D0); if (seas) tables.splice(1 + SKILLS.length, 0, seas);
+  if (ms.length > 1) { const dv = pids.map(p => devTable(D0, p)).filter(Boolean);
+    if (dv.length) tables.push({title: 'Spielerentwicklung', sheet: 'Spielerentwicklung', hide: true, head: ['Spieler', ...dv[0].head],
+      rows: dv.flatMap(x => x.rows.map(r => [x.title.replace('Entwicklung über die Spiele – ', ''), ...r]))}); }
   return {t, ms, acts, actsP, rallies, setRallies, log, tos, tables, pids, details, zoneGroups, setters, filterTxt: filterText(t)};
 }
 // Zuspiel-Auswertung: wohin wurde zugespielt (Angriffsposition) und wie gut war der Angriff danach.
@@ -1119,7 +1124,7 @@ function playerSectionHtml(D, p, cls){
   const dist = {title:'Angriffe nach Position', head:['Angriff von','Anzahl','Punkte','Effizienz'],
     rows: D.zoneGroups.map(([lab, fn]) => { const z = att.filter(fn); return [lab, z.length + ' (' + pct(z.length, att.length) + ')', z.filter(a => a.r === '#').length, evalList('A', z).eff]; })};
   return `<section class="${cls || ''}"><h2>Einzelbericht ${esc(pname(t, p))} – ${esc(t.name)}</h2><p class="muted">${esc(D.filterTxt)}</p>
-    ${tableHtml(elemTable('Elemente', l))}${att.length ? tableHtml(dist) + tableHtml(attBySetTable(t, D.acts, p)) + (fcEligible(D.acts, p) ? tableHtml(firstContactTable(t, D.acts, p)) : '') + (blockerTable(t, D.acts, p) ? tableHtml(blockerTable(t, D.acts, p)) : '') : ''}${l.some(a => a.s === 'E') ? setterTables(t, D.acts, p, D.zoneGroups).map(tableHtml).join('') : ''}${courtsCard(l)}${serveZoneCard(l.filter(a => a.s === 'S'))}${DEFS_HTML}</section>`;
+    ${tableHtml(elemTable('Elemente', l))}${devTable(D, p) ? tableHtml(devTable(D, p)) : ''}${att.length ? tableHtml(dist) + tableHtml(attBySetTable(t, D.acts, p)) + (fcEligible(D.acts, p) ? tableHtml(firstContactTable(t, D.acts, p)) : '') + (blockerTable(t, D.acts, p) ? tableHtml(blockerTable(t, D.acts, p)) : '') : ''}${l.some(a => a.s === 'E') ? setterTables(t, D.acts, p, D.zoneGroups).map(tableHtml).join('') : ''}${courtsCard(l)}${serveZoneCard(l.filter(a => a.s === 'S'))}${DEFS_HTML}</section>`;
 }
 function vReport(D){
   const r = ui.report, t = D.t;
@@ -1132,11 +1137,38 @@ function vReport(D){
   if (r.kind === 'team') {
     const [lauf, dist] = D.tables.filter(x => x.title === 'Läufer' || x.title === 'Angriffsverteilung');
     return bar + `<h2>Teambericht ${esc(t.name)} – ${esc(D.filterTxt)}</h2>
-      ${tableHtml(elemTable('Elemente (Team)', D.acts))}${tableHtml(lauf)}${tableHtml(dist)}${tableHtml(attBySetTable(t, D.acts, null))}${setterTables(t, D.acts, null, D.zoneGroups).map(tableHtml).join('')}${D.tables.filter(x => ['System', 'System Spieler', 'First-Ball-Side-out', 'FBSO nach Annahme', 'Phasen Satz', 'Phasen Spielstand', 'Angriff nach Block'].includes(x.sheet)).map(tableHtml).join('')}${courtsCard(D.acts)}${tableHtml(serveZoneTable(D.acts.filter(a => a.s === 'S')))}${serveZoneCard(D.acts.filter(a => a.s === 'S'))}${DEFS_HTML}`;
+      ${seasonTable(D) ? tableHtml(seasonTable(D)) : ''}${tableHtml(elemTable('Elemente (Team)', D.acts))}${tableHtml(lauf)}${tableHtml(dist)}${tableHtml(attBySetTable(t, D.acts, null))}${setterTables(t, D.acts, null, D.zoneGroups).map(tableHtml).join('')}${D.tables.filter(x => ['System', 'System Spieler', 'First-Ball-Side-out', 'FBSO nach Annahme', 'Phasen Satz', 'Phasen Spielstand', 'Angriff nach Block'].includes(x.sheet)).map(tableHtml).join('')}${courtsCard(D.acts)}${tableHtml(serveZoneTable(D.acts.filter(a => a.s === 'S')))}${serveZoneCard(D.acts.filter(a => a.s === 'S'))}${DEFS_HTML}`;
   }
   const ids = r.pid && r.pid !== 'all' ? [r.pid] : D.pids;
   if (!ids.length) return bar + '<div class="card">Keine Aktionen für die gewählten Filter.</div>';
   return bar + ids.map((p, i) => playerSectionHtml(D, p, i < ids.length - 1 ? 'pagebreak' : '')).join('');
+}
+// Saisonverlauf: eine Zeile je Spiel (chronologisch), gleiche Filter (Satz, Läufer) wie die Statistik
+const byDate = ms => ms.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+function seasonTable(D){
+  if (D.ms.length < 2) return null;
+  const row = (acts, rl) => {
+    const g = s => acts.filter(a => a.s === s), so = rl.filter(r => r.serve === 'them'), br = rl.filter(r => r.serve === 'us');
+    return [rl.filter(r => r.win === 'us').length + ':' + rl.filter(r => r.win === 'them').length,
+      pct(so.filter(r => r.win === 'us').length, so.length), pct(br.filter(r => r.win === 'us').length, br.length),
+      evalList('S', g('S')).eff, evalList('R', g('R')).pos, evalList('A', g('A')).eff, acts.filter(a => a.r === '=').length];
+  };
+  const rows = byDate(D.ms).map(m => { const st = replay(m).st;
+    return [fmtDate(m.date), m.opponent, st.setsUs + ':' + st.setsThem, ...row(D.acts.filter(a => a.mid === m.id), D.rallies.filter(r => r.mid === m.id))]; });
+  return {title: 'Saisonverlauf', sheet: 'Saisonverlauf', head: ['Datum', 'Gegner', 'Sätze', 'Punkte', 'Side-out', 'Break', 'Aufschl.-Eff.', 'Ann. pos.', 'Angr.-Eff.', 'eigene Fehler'],
+    rows: [...rows, ['Gesamt', D.ms.length + ' Spiele', '', ...row(D.acts, D.rallies)]], totalLast: true};
+}
+// Spielerentwicklung: Kennzahlen eines Spielers je Spiel
+function devTable(D, p){
+  if (D.ms.length < 2) return null;
+  const all = D.acts.filter(a => a.p === p); if (!all.length) return null;
+  const row = l => { const g = s => l.filter(a => a.s === s), S = evalList('S', g('S')), R = evalList('R', g('R')), A = evalList('A', g('A'));
+    return [l.filter(a => a.r === '#' && 'SAFB'.includes(a.s)).length, l.filter(a => a.r === '=').length, S.n, S.n ? S.eff : '–', R.n, R.n ? R.pos : '–', A.n, A.n ? A.eff : '–', A.n ? pct(A.c['#'], A.n) : '–'];
+  };
+  const rows = byDate(D.ms).map(m => { const l = all.filter(a => a.mid === m.id); return l.length ? [fmtDate(m.date), m.opponent, ...row(l)] : null; }).filter(Boolean);
+  if (rows.length < 2) return null;
+  return {title: 'Entwicklung über die Spiele – ' + pname(D.t, p), head: ['Datum', 'Gegner', 'Punkte', 'Fehler', 'Aufschläge', 'Aufschl.-Eff.', 'Annahmen', 'Ann. pos.', 'Angriffe', 'Angr.-Eff.', 'Angr.-Quote'],
+    rows: [...rows, ['Gesamt', '', ...row(all)]], totalLast: true};
 }
 function ovRow(l){
   const g = s => l.filter(a => a.s === s);
@@ -1409,7 +1441,8 @@ function vStats(){
   const mOpts = [['all','Alle Spiele'], ...db.matches.filter(m => m.teamId === t.id).map(m => [m.id, fmtDate(m.date) + ' vs. ' + m.opponent])];
   const pOpts = [['all','Alle Spieler'], ...t.players.slice().sort((a,b) => a.num - b.num).map(p => [p.id, '#' + p.num + ' ' + p.name])];
   const filterTxt = [mOpts.find(o => o[0] === f.match), f.set === 'all' ? null : ['', 'Satz ' + f.set], f.rot === 'all' ? null : ['', 'Läufer L' + f.rot]].filter(Boolean).map(o => o[1]).join(' · ');
-  const ov = D.tables[0], det = D.details.find(x => x.skill === f.skill), rest = D.tables.slice(1 + SKILLS.length);
+  const ov = D.tables[0], det = D.details.find(x => x.skill === f.skill), rest = D.tables.slice(1 + SKILLS.length).filter(x => !x.hide && x.sheet !== 'Saisonverlauf'), seas = D.tables.find(x => x.sheet === 'Saisonverlauf');
+  const dev = f.player !== 'all' ? devTable(D, f.player) : null;
   const sDots = D.actsP.filter(a => a.s === 'S' && trajOf(a)), aDots = D.actsP.filter(a => a.s === 'A' && trajOf(a)), fDots = D.actsP.filter(a => a.s === 'F' && trajOf(a));
   return `<div class="card noprint"><div class="row">
       ${db.teams.length > 1 ? sel('team', db.teams.map(x => [x.id, x.name])) : ''}
@@ -1425,6 +1458,8 @@ function vStats(){
     <div class="noprint">${tableHtml(det)}</div>
     <div class="printonly">${D.details.map(tableHtml).join('')}</div>
     ${D.ms.length === 1 ? pvCard(D) : ''}
+    ${seas ? tableHtml(seas) : ''}
+    ${D.ms.length > 1 ? `<div class="card noprint"><div class="row">Spielerentwicklung: ${sel('player', pOpts)}</div>${f.player === 'all' ? '<p class="muted small">Spieler wählen, um seine Kennzahlen je Spiel zu sehen.</p>' : dev ? '' : '<p class="muted small">Für diesen Spieler gibt es Aktionen in weniger als zwei Spielen.</p>'}</div>${dev ? tableHtml(dev) : ''}` : ''}
     ${rest.map(tableHtml).join('')}
     <div class="card courts"><div class="row noprint" style="margin-bottom:10px">Flugbahnen für ${sel('player', pOpts)}</div>
       <div class="grid2">
