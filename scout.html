@@ -811,7 +811,7 @@ function vLive(){
   const canRate = ui.selP && ui.selS && !ui.mode;
   const labels = RL[ui.selS] || RL.E;
   const n = R.ann.length;
-  const log = R.ann.slice(-40).reverse().map((a, k) => `<li>${logText(a, t)}${a.t === 'act' ? ` <button class="small" style="padding:2px 8px" data-act="editP" data-i="${n - 1 - k}" title="Spieler ändern">✎</button>` : ''}</li>`).join('');
+  const log = R.ann.slice(-40).reverse().map((a, k) => `<li>${logText(a, t)}${a.t === 'act' ? ` <button class="small" style="padding:2px 8px" data-act="editP" data-i="${n - 1 - k}" title="Aktion korrigieren">✎</button>` : ''}</li>`).join('');
 
   return head + `<div class="live">
     <section>
@@ -1666,6 +1666,18 @@ function vData(){
 
 /* ---------- Flugbahn-Erfassung (Wischen) ---------- */
 // Grund für einen Punkt ohne eigene Aktion (ein Tipp)
+function editDraw(){
+  const m = match(ui.matchId), t = team(m.teamId), e = ui.ed;
+  const ps = t.players.slice().sort((a,b) => a.num - b.num);
+  const btn = (f, v, lbl, on) => `<button class="${on ? 'on' : ''}" data-act="edSet" data-f="${f}" data-v="${v}">${lbl}</button>`;
+  $modal.innerHTML = `<div class="modal-box"><h3>Aktion korrigieren</h3>
+    <p class="muted small">Spieler</p><div class="row">${ps.map(p => btn('p', p.id, `#${p.num} ${esc(p.name)}`, p.id === e.p)).join('')}</div>
+    <p class="muted small" style="margin-top:10px">Element</p><div class="row">${SKILLS.map(k => btn('s', k, SK[k], k === e.s)).join('')}</div>
+    <p class="muted small" style="margin-top:10px">Bewertung</p><div class="row">${RT.map((r, j) => btn('r', esc(r), `${esc(r)} ${(RL[e.s] || RL.E)[j]}`, r === e.r)).join('')}</div>
+    ${e.s === 'A' ? `<p class="muted small" style="margin-top:10px">Blockspieler</p><div class="row">${[0,1,2,3].map(n => btn('blk', n, n, e.blk === n)).join('')}${btn('blk', '', 'ohne Angabe', e.blk == null)}</div>` : ''}
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button data-act="edCancel">Abbrechen</button><button class="primary" data-act="edSave">Speichern</button></div></div>`;
+  $modal.classList.remove('hidden');
+}
 function openWhy(w, label, done){
   ui.whyDone = done;
   $modal.innerHTML = `<div class="modal-box"><h3>Punkt ${esc(label)}</h3><p>Wie ist der Punkt entstanden?</p>
@@ -1846,20 +1858,30 @@ const A = {
     pushEv({t:'libOff'});
   },
   editP: d => {
-    const m = match(ui.matchId), t = team(m.teamId), i = +d.i, ev = m.events[i];
+    const m = match(ui.matchId), i = +d.i, ev = m.events[i];
     if (!ev || ev.t !== 'act') return;
-    const ps = t.players.slice().sort((a,b) => a.num - b.num);
-    $modal.innerHTML = `<div class="modal-box"><h3>Aktion korrigieren</h3>
-      <p>${SK[ev.s]} <b>${esc(ev.r)}</b> – bisher: <b>${esc(pname(t, ev.p))}</b>. Wer hat die Aktion ausgeführt?</p>
-      <div class="row">${ps.map(p => `<button class="${p.id === ev.p ? 'on' : ''}" data-act="editPset" data-i="${i}" data-id="${p.id}">#${p.num} ${esc(p.name)}</button>`).join('')}</div>
-      <div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="trajCancel">Abbrechen</button></div></div>`;
-    $modal.classList.remove('hidden');
+    ui.ed = {i, p: ev.p, s: ev.s, r: ev.r, blk: ev.blk == null ? null : ev.blk};
+    editDraw();
   },
-  editPset: d => {
-    const m = match(ui.matchId), ev = m.events[+d.i];
-    if (ev && ev.t === 'act') { ev.p = d.id; save(); }
-    closeModal(); render();
+  edSet: d => {
+    const e = ui.ed; if (!e) return;
+    if (d.f === 'blk') e.blk = d.v === '' ? null : +d.v; else e[d.f] = d.v;
+    editDraw();
   },
+  edSave: () => {
+    const m = match(ui.matchId), e = ui.ed, ev = e && m.events[e.i];
+    if (ev && ev.t === 'act') {
+      const endsBefore = (POINT[ev.s] || {})[ev.r], endsAfter = (POINT[e.s] || {})[e.r];
+      if (endsBefore !== endsAfter && m.events.slice(e.i + 1).some(x => x.t === 'act' || x.t === 'pt')
+        && !confirm('Diese Änderung verändert, ob bzw. für wen der Ballwechsel endet. Der Spielstand und alle späteren Aktionen werden neu berechnet. Trotzdem speichern?')) return;
+      ev.p = e.p; ev.s = e.s; ev.r = e.r;
+      if (e.s === 'A' && e.blk != null) ev.blk = e.blk; else delete ev.blk;
+      if (!'SAF'.includes(e.s)) delete ev.line;
+      save();
+    }
+    ui.ed = null; closeModal(); render();
+  },
+  edCancel: () => { ui.ed = null; closeModal(); },
   point: d => { const m = match(ui.matchId), t = team(m.teamId); openWhy(d.w, d.w === 'us' ? t.name : m.opponent, why => pushEv(why ? {t:'pt', w: d.w, why} : {t:'pt', w: d.w})); },
   whyPick: d => { const f = ui.whyDone; ui.whyDone = null; closeModal(); if (f) f(d.k || null); },
   whyCancel: () => { ui.whyDone = null; closeModal(); },
