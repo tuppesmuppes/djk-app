@@ -170,9 +170,31 @@ async function libGet(k){
 }
 // true = gespeichert
 async function libPut(k,data){
-  try{ const r=await fetchTO(`${SB_URL}/rest/v1/lib`,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates"},body:JSON.stringify({key:k,data})},10000);
-    if(r.ok) return true; }catch{}
-  try{ const r=await fetchTO(`${SERVER}/lib/${k}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)},20000); return r.ok; }catch{}
+  // Schreibschutz: ist in Supabase die Funktion lib_write eingerichtet, wird mit Teamschlüssel gespeichert.
+  // Vorher (oder ohne Schutz) wird direkt in die Tabelle geschrieben.
+  const TK="djk_teamkey", getK=()=>{try{return localStorage.getItem(TK)||"";}catch{return "";}};
+  const H={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};
+  for(let round=0;round<2;round++){
+    const key=getK();
+    if(key){
+      try{ const r=await fetchTO(`${SB_URL}/rest/v1/rpc/lib_write`,{method:"POST",headers:H,body:JSON.stringify({p_secret:key,p_key:k,p_data:data})},10000);
+        if(r.ok) return true;
+        const t=await r.text();
+        if(/Teamschl/i.test(t)){ try{localStorage.removeItem(TK);}catch{} alert("Der Teamschlüssel ist falsch – bitte erneut eingeben."); }
+        else if(r.status!==404) return false;
+      }catch{ return false; }
+    }
+    let r=null;
+    try{ r=await fetchTO(`${SB_URL}/rest/v1/lib`,{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({key:k,data})},10000); if(r.ok) return true; }catch{}
+    if(r&&(r.status===401||r.status===403)){
+      const v=prompt("Das Speichern ist geschützt. Bitte den Teamschlüssel eingeben (wird nur auf diesem Gerät gespeichert):");
+      if(!v||!v.trim()) return false;
+      try{localStorage.setItem(TK,v.trim());}catch{}
+      continue;
+    }
+    if(!r){ try{ const s=await fetchTO(`${SERVER}/lib/${k}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)},20000); return s.ok; }catch{} }
+    return false;
+  }
   return false;
 }
 const LS_KEY = "vb_herren_v2";
