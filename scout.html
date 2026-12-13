@@ -1400,23 +1400,23 @@ const tacClone = o => JSON.parse(JSON.stringify(o));
 // Eigene Figuren aus Rotationszonen (Spezialpositionen der Rotation), Gegner gespiegelt
 const tacOwnXY = zone => [SPOT[zone][0] * 9, 9 + SPOT[zone][1] * 9];
 const tacOppXY = zone => [9 - SPOT[zone][0] * 9, 9 - SPOT[zone][1] * 9];
-// Trainingsutensilien: [Schlüssel, Bezeichnung, SVG-Zeichnung um (0,0) in Metern]
+// Trainingsutensilien: [Schlüssel, Bezeichnung, SVG-Zeichnung um (0,0) in Metern] – *_b-Schlüssel sind grün (früher blau, Schlüssel bleiben für gespeicherte Taktiken)
 const TAC_SHIRT = c => `<path d="M-.42 -.28L-.2 -.38Q0 -.3 .2 -.38L.42 -.28L.5 -.05L.3 0V.42H-.3V0L-.5 -.05Z" fill="${c}" stroke="#fff" stroke-width=".05" stroke-linejoin="round"/><circle cy="-.42" r=".14" fill="#f2c9a0" stroke="#fff" stroke-width=".04"/>`;
 const TAC_CONE = c => `<path d="M0 -.42L.24 .26H-.24Z" fill="${c}"/><ellipse cy=".28" rx=".38" ry=".1" fill="${c}"/><path d="M-.12 -.08H.12M-.17 .08H.17" stroke="#fff" stroke-width=".05" opacity=".7"/>`;
 const TAC_DISC = c => `<path d="M-.4 .1Q0 -.36 .4 .1Z" fill="${c}"/><ellipse cy=".1" rx=".4" ry=".08" fill="${c}"/>`;
 const TAC_BALLG = (r = .3) => `<circle r="${r}" fill="#fff" stroke="#1d4ed8" stroke-width=".04"/><path d="M${-r} 0Q0 ${-r * .7} ${r} 0M0 ${-r}Q${r * .55} 0 0 ${r}" fill="none" stroke="#f2c200" stroke-width=".07"/><path d="M${-r * .6} ${-r * .8}Q${-r * .2} 0 ${-r * .6} ${r * .8}" fill="none" stroke="#1d4ed8" stroke-width=".06"/>`;
 const TAC_ITEMS = {
   left: [
-    ['shirt_y', 'Spieler gelb', TAC_SHIRT('#f2c200')], ['shirt_r', 'Spieler rot', TAC_SHIRT('#dc2626')], ['shirt_b', 'Spieler blau', TAC_SHIRT('#2563eb')],
+    ['shirt_y', 'Spieler gelb', TAC_SHIRT('#f2c200')], ['shirt_r', 'Spieler rot', TAC_SHIRT('#dc2626')], ['shirt_b', 'Spieler grün', TAC_SHIRT('#16a34a')],
     ['shirt_s', 'Trainer / Schiri', TAC_SHIRT('#f2c200') + '<path d="M-.08 0V.42M.08 0V.42" stroke="#dc2626" stroke-width=".05"/>'],
-    ['hoop_y', 'Reifen gelb', '<ellipse rx=".42" ry=".24" fill="none" stroke="#f2c200" stroke-width=".07"/>'], ['hoop_b', 'Reifen blau', '<ellipse rx=".42" ry=".24" fill="none" stroke="#2563eb" stroke-width=".07"/>'],
+    ['hoop_y', 'Reifen gelb', '<ellipse rx=".42" ry=".24" fill="none" stroke="#f2c200" stroke-width=".07"/>'], ['hoop_b', 'Reifen grün', '<ellipse rx=".42" ry=".24" fill="none" stroke="#16a34a" stroke-width=".07"/>'],
     ['hurdle', 'Hürde', '<path d="M-.36 -.34V.3M.36 -.34V.3M-.36 -.14H.36" stroke="#f2c200" stroke-width=".07" stroke-linecap="round"/><ellipse cx="-.36" cy=".32" rx=".12" ry=".05" fill="#f2c200"/><ellipse cx=".36" cy=".32" rx=".12" ry=".05" fill="#f2c200"/>'],
     ['bar', 'Stange', '<path d="M-.4 0H.4" stroke="#f2c200" stroke-width=".07"/><circle cx="-.4" r=".09" fill="#dc2626"/><circle cx=".4" r=".09" fill="#dc2626"/>'],
     ['arc', 'Bogen', '<path d="M-.38 .26V0A.38 .38 0 0 1 .38 0V.26" fill="none" stroke="#f2c200" stroke-width=".07"/>'],
     ['ball2', 'Ball', TAC_BALLG()], ['text', 'Text', '<rect x="-.36" y="-.3" width=".72" height=".6" rx=".06" fill="none" stroke="#f2c200" stroke-width=".06"/><text y=".19" text-anchor="middle" font-size=".52" font-weight="700" fill="#1d2330">T</text>']],
   right: [
-    ['ball3', 'Ball', TAC_BALLG()], ['cone_y', 'Hütchen gelb', TAC_CONE('#f2c200')], ['cone_r', 'Hütchen rot', TAC_CONE('#dc2626')], ['cone_b', 'Hütchen blau', TAC_CONE('#2563eb')],
-    ['disc_y', 'Markierungsteller gelb', TAC_DISC('#f2c200')], ['disc_r', 'Markierungsteller rot', TAC_DISC('#dc2626')], ['disc_b', 'Markierungsteller blau', TAC_DISC('#2563eb')],
+    ['ball3', 'Ball', TAC_BALLG()], ['cone_y', 'Hütchen gelb', TAC_CONE('#f2c200')], ['cone_r', 'Hütchen rot', TAC_CONE('#dc2626')], ['cone_b', 'Hütchen grün', TAC_CONE('#16a34a')],
+    ['disc_y', 'Markierungsteller gelb', TAC_DISC('#f2c200')], ['disc_r', 'Markierungsteller rot', TAC_DISC('#dc2626')], ['disc_b', 'Markierungsteller grün', TAC_DISC('#16a34a')],
     ['pole', 'Slalomstange', '<path d="M0 -.42V.3" stroke="#f2c200" stroke-width=".06" stroke-linecap="round"/><ellipse cy=".32" rx=".14" ry=".05" fill="#f2c200"/>'],
     ['ladder', 'Koordinationsleiter', '<path d="M-.3 -.42V.42M.3 -.42V.42M-.3 -.28H.3M-.3 -.09H.3M-.3 .1H.3M-.3 .29H.3" stroke="#f2c200" stroke-width=".05"/><path d="M-.3 -.42V.42M.3 -.42V.42" stroke="#1d2330" stroke-width=".02"/>'],
     ['mat', 'Matte', '<rect x="-.28" y="-.44" width=".56" height=".88" rx=".07" fill="#ef4444" stroke="#1d2330" stroke-width=".03"/>'],
