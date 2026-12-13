@@ -173,6 +173,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 .ratings button:hover:not(:disabled){filter:brightness(1.05)}
 .ratings .sym{font-weight:800}.ratings .lb{font-weight:500;opacity:.95}
 .pts button{height:52px;font-weight:600;background:var(--card);border:1px solid var(--line)}
+.pts.tos button{height:40px;font-weight:500;font-size:14px}
+.pv{width:100%;height:auto;display:block}.pv text{font-size:11px;fill:var(--muted)}.pv .pvl{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pv .pvz{stroke:var(--muted);stroke-width:1}.pv .pvg{stroke:var(--line);stroke-width:1}.pv .pvto{stroke-width:1.5;stroke-dasharray:4 3}
+.pv .hit{fill:transparent}.pv .hit:hover{fill:rgba(15,23,42,.06)}
 .log li{border-bottom:1px solid var(--line);padding:7px 0}
 .tbl{font-size:13.5px}
 .tbl th{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line);padding:8px}
@@ -612,7 +616,7 @@ function replay(m){
   const t = team(m.teamId);
   const st = {set:0, us:0, them:0, setsUs:0, setsThem:0, lineup:null, serve:null,
     libId:null, ref:null, setOver:false, matchOver:false,
-    rallyFresh:true, rec:null, att:false, setScores:[], ri:0};
+    rallyFresh:true, rec:null, att:false, setScores:[], ri:0, to:{us:0, them:0}};
   const ann = [], rallies = [];
   const rotate = () => { const o = st.lineup; st.lineup = o.map((_, i) => o[(i + 1) % 6]); };
   const award = (w, a) => {
@@ -636,7 +640,7 @@ function replay(m){
     switch (ev.t) {
       case 'set':
         Object.assign(st, {set:st.set + 1, us:0, them:0, lineup:ev.lineup.slice(), serve:ev.serve,
-          libId:ev.lib || null, ref:ev.ref, setOver:false, rallyFresh:true, rec:null, att:false, roles:{...(ev.roles || {})}});
+          libId:ev.lib || null, ref:ev.ref, setOver:false, rallyFresh:true, rec:null, att:false, roles:{...(ev.roles || {})}, to:{us:0, them:0}});
         a.set = st.set; a.us = 0; a.them = 0;
         break;
       case 'sub': {
@@ -678,6 +682,7 @@ function replay(m){
         break;
       }
       case 'libOff': st.libId = null; break;
+      case 'to': st.to[ev.w]++; a.toN = st.to[ev.w]; break;
       case 'pt':
         award(ev.w, a);
         break;
@@ -844,6 +849,10 @@ function vLive(){
           <button data-act="point" data-w="us" style="color:var(--r0)">+1 ${esc(t.name)}<br><span class="small muted">(z. B. Gegnerfehler)</span></button>
           <button data-act="point" data-w="them" style="color:var(--r5)">+1 ${esc(m.opponent)}<br><span class="small muted">(z. B. Gegner-Punkt)</span></button>
         </div>
+        <div class="pts tos">
+          <button data-act="timeout" data-w="us">⏱ Auszeit ${esc(t.name)} <span class="muted">(${st.to.us}/2)</span></button>
+          <button data-act="timeout" data-w="them">⏱ Auszeit ${esc(m.opponent)} <span class="muted">(${st.to.them}/2)</span></button>
+        </div>
       </div>
       <div class="card"><h3>Verlauf</h3><ul class="log">${log}</ul></div>
     </section>
@@ -856,6 +865,7 @@ function logText(a, t){
     case 'set': return `<b>Satz ${a.set} gestartet</b>`;
     case 'act': return sc + `${esc(pname(t, a.p))} · ${SK[a.s]} <b>${esc(a.r)}</b>${trajOf(a) ? ' ↗' : ''}` + win;
     case 'pt': return sc + (a.why ? esc(WHY_L[a.why]) : 'Punkt ohne Aktion') + win;
+    case 'to': return sc + `<b>Auszeit ${a.w === 'us' ? 'wir' : 'Gegner'}</b> (${a.toN}.)`;
     case 'libOff': return sc + '<b>Libero-Automatik aus</b> – Libero nur noch per Wechsel';
     case 'sub': return sc + `Wechsel: ${esc(pname(t, a.in))} für ${esc(pname(t, a.out))}`;
     case 'lib': return sc + `Libero für ${esc(pname(t, a.out))}`;
@@ -906,10 +916,11 @@ function statData(){
   const f = ui.f, t = team(f.team);
   if (!t) return null;
   const ms = db.matches.filter(m => m.teamId === t.id && (f.match === 'all' || m.id === f.match));
-  let acts = [], rallies = [], log = [];
+  let acts = [], rallies = [], log = [], tos = [];
   ms.forEach(m => {
     const R = replay(m), rw = {};
     R.rallies.forEach(r => { rw[r.ri] = r.win; });
+    R.ann.forEach(a => { if (a.t === 'to') tos.push({...a, mid:m.id}); });
     R.ann.forEach(a => { if (a.t === 'act') acts.push({...a, mid:m.id, rwin:rw[a.ri] || null}); if (a.t === 'act' || a.t === 'pt') log.push({...a, mid:m.id}); });
     R.rallies.forEach(r => rallies.push({...r, mid:m.id}));
   });
@@ -944,6 +955,22 @@ function statData(){
   tables.push(serveZoneTable(acts.filter(a => a.s === 'S')));
   tables.push(...systemTables(t, acts));
   tables.push(...fbsoTables(acts, rallies), ...phaseTables(acts, rallies));
+  { // Auszeiten: Serie davor und Wirkung in den nächsten 5 Ballwechseln
+    const T = tos.filter(x => f.set === 'all' || x.set === +f.set);
+    if (T.length) {
+      const rows = T.map(x => {
+        const same = rallies.filter(r => r.mid === x.mid && r.set === x.set);
+        const before = same.filter(r => r.ri < x.ri).reverse(), after = same.filter(r => r.ri >= x.ri).slice(0, 5);
+        let n = 0; const lw = before[0] && before[0].win; while (before[n] && before[n].win === lw) n++;
+        const mm = ms.find(q => q.id === x.mid);
+        return [ms.length > 1 ? fmtDate(mm.date) + ' ' + mm.opponent : '', 'Satz ' + x.set, x.us + ':' + x.them, x.w === 'us' ? t.name : 'Gegner',
+          lw ? n + '× ' + (lw === 'us' ? t.name : 'Gegner') : '–', after.length ? (after[0].win === 'us' ? t.name : 'Gegner') : '–',
+          after.filter(r => r.win === 'us').length + ':' + after.filter(r => r.win === 'them').length + (after.length < 5 ? ` (${after.length})` : '')];
+      });
+      tables.push({title: 'Auszeiten', sheet: 'Auszeiten', head: ['Spiel', 'Satz', 'Stand', 'Auszeit von', 'Serie davor', 'Nächster Punkt', 'Punkte nächste 5 Ballwechsel (wir:Gegner)'],
+        rows: ms.length > 1 ? rows : rows.map(r => r.slice(1)), ...(ms.length > 1 ? {} : {head: ['Satz', 'Stand', 'Auszeit von', 'Serie davor', 'Nächster Punkt', 'Punkte nächste 5 Ballwechsel (wir:Gegner)']})});
+    }
+  }
   { // Punkte ohne eigene Aktion nach Grund
     const no = rallies.filter(r => !r.by), cnt = (w, k) => no.filter(r => r.win === w && (k ? r.why === k : !r.why)).length;
     if (no.length) tables.push({title: 'Punkte ohne eigene Aktion nach Grund', sheet: 'Punkte ohne Aktion', head: ['Punkt für', 'Grund', 'Anzahl', 'Anteil'],
@@ -975,7 +1002,7 @@ function statData(){
   // Zuspiel → Angriff je Zuspieler
   const setters = pids.filter(p => by(p, 'E').length);
   setters.forEach(p => tables.push(...setterTables(t, acts, p, zoneGroups)));
-  return {t, ms, acts, actsP, rallies, setRallies, log, tables, pids, details, zoneGroups, setters, filterTxt: filterText(t)};
+  return {t, ms, acts, actsP, rallies, setRallies, log, tos, tables, pids, details, zoneGroups, setters, filterTxt: filterText(t)};
 }
 // Zuspiel-Auswertung: wohin wurde zugespielt (Angriffsposition) und wie gut war der Angriff danach.
 // p = Zuspieler-ID oder null für das ganze Team
@@ -1397,6 +1424,7 @@ function vStats(){
     <div class="card noprint"><div class="row">Element: ${SKILLS.map(s => `<button class="${f.skill === s ? 'on' : ''}" data-act="fSkill" data-s="${s}">${SK[s]}</button>`).join('')}</div></div>
     <div class="noprint">${tableHtml(det)}</div>
     <div class="printonly">${D.details.map(tableHtml).join('')}</div>
+    ${D.ms.length === 1 ? pvCard(D) : ''}
     ${rest.map(tableHtml).join('')}
     <div class="card courts"><div class="row noprint" style="margin-bottom:10px">Flugbahnen für ${sel('player', pOpts)}</div>
       <div class="grid2">
@@ -1679,6 +1707,32 @@ function editDraw(){
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button data-act="edCancel">Abbrechen</button><button class="primary" data-act="edSave">Speichern</button></div></div>`;
   $modal.classList.remove('hidden');
 }
+// Punkteverlauf je Satz: Vorsprung (wir − Gegner) nach jedem Ballwechsel, Auszeiten als gestrichelte Linien
+function pvSVG(rs, tos, t, opp){
+  const W = 640, H = 190, L = 34, Rr = 10, Tp = 12, B = 26, n = rs.length;
+  const d = [0, ...rs.map(r => r.us1 - r.them1)], mx = Math.max(3, ...d.map(Math.abs));
+  const X = i => L + i * (W - L - Rr) / Math.max(n, 1), Y = v => Tp + (mx - v) * (H - Tp - B) / (2 * mx);
+  const ticks = [-mx, -Math.round(mx / 2), 0, Math.round(mx / 2), mx].filter((v, i, a) => a.indexOf(v) === i);
+  const path = d.map((v, i) => (i ? 'H' + X(i).toFixed(1) + 'V' : 'M' + X(0) + ' ') + Y(v).toFixed(1)).join('');
+  const area = (sgn, col) => `<path d="${path}H${X(n)}V${Y(0)}H${X(0)}Z" fill="${col}" opacity=".18" clip-path="url(#pvc${sgn}${rs[0].set})"/>`;
+  return `<svg class="pv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Punkteverlauf Satz ${rs[0].set}">
+    <defs><clipPath id="pvc1${rs[0].set}"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="pvc0${rs[0].set}"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
+    ${ticks.map(v => `<line class="${v ? 'pvg' : 'pvz'}" x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? '+' + v : v}</text>`).join('')}
+    ${area(1, 'var(--r0)')}${area(0, 'var(--r5)')}
+    ${tos.map(x => { const i = rs.filter(r => r.ri < x.ri).length; return `<line class="pvto" x1="${X(i)}" x2="${X(i)}" y1="${Tp}" y2="${H - B}" stroke="${x.w === 'us' ? 'var(--r0)' : 'var(--r5)'}"><title>Auszeit ${x.w === 'us' ? esc(t.name) : esc(opp)} bei ${x.us}:${x.them}</title></line><text x="${X(i) + (X(i) > W - 60 ? -3 : 3)}" y="${Tp + 9}" text-anchor="${X(i) > W - 60 ? 'end' : 'start'}">⏱ ${x.w === 'us' ? 'wir' : 'Geg.'}</text>`; }).join('')}
+    <path class="pvl" d="${path}"/>
+    ${rs.map((r, i) => `<rect class="hit" x="${X(i)}" y="${Tp}" width="${Math.max(2, X(i + 1) - X(i))}" height="${H - Tp - B}"><title>${r.us1}:${r.them1} – Punkt ${r.win === 'us' ? esc(t.name) : esc(opp)}${r.by ? ' (' + esc(pname(t, r.by.p)) + ', ' + SK[r.by.s] + ' ' + esc(r.by.r) + ')' : r.why ? ' (' + esc(WHY_L[r.why]) + ')' : ''}</title></rect>`).join('')}
+    <text x="${L}" y="${H - 8}">Ballwechsel 1</text><text x="${W - Rr}" y="${H - 8}" text-anchor="end">${n} Ballwechsel · Stand ${rs[n - 1].us1}:${rs[n - 1].them1}</text>
+  </svg>`;
+}
+function pvCard(D){
+  const m = D.ms[0], R = replay(m), f = ui.f;
+  const sets = [...new Set(R.rallies.map(r => r.set))].filter(s => f.set === 'all' || s === +f.set);
+  if (!sets.length) return '';
+  const tos = R.ann.filter(a => a.t === 'to');
+  return `<div class="card"><h3>Punkteverlauf</h3><p class="muted small">Linie = Vorsprung ${esc(D.t.name)} (oben) bzw. ${esc(m.opponent)} (unten) nach jedem Ballwechsel · gestrichelt = Auszeit · Maus/Finger auf den Verlauf zeigt den Stand.</p>
+    ${sets.map(s => `<h4 style="margin:12px 0 4px">Satz ${s}</h4>${pvSVG(R.rallies.filter(r => r.set === s), tos.filter(x => x.set === s), D.t, m.opponent)}`).join('')}</div>`;
+}
 function openWhy(w, label, done){
   ui.whyDone = done;
   $modal.innerHTML = `<div class="modal-box"><h3>Punkt ${esc(label)}</h3><p>Wie ist der Punkt entstanden?</p>
@@ -1885,6 +1939,11 @@ const A = {
   edCancel: () => { ui.ed = null; closeModal(); },
   point: d => { const m = match(ui.matchId), t = team(m.teamId); openWhy(d.w, d.w === 'us' ? t.name : m.opponent, why => pushEv(why ? {t:'pt', w: d.w, why} : {t:'pt', w: d.w})); },
   whyPick: d => { const f = ui.whyDone; ui.whyDone = null; closeModal(); if (f) f(d.k || null); },
+  timeout: d => {
+    const m = match(ui.matchId), st = replay(m).st;
+    if (st.to[d.w] >= 2 && !confirm('Für dieses Team sind in diesem Satz schon 2 Auszeiten erfasst. Trotzdem eintragen?')) return;
+    pushEv({t:'to', w: d.w});
+  },
   whyCancel: () => { ui.whyDone = null; closeModal(); },
   fullscreen: () => {
     const de = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
