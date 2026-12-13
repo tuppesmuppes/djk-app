@@ -224,16 +224,18 @@ let state = loadState() || defState();
 const save = () => { try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch{} };
 
 // ── Lib ──
+// Herren haben eigene Speicherplätze (herren_grund, herren_annahme, …), getrennt von der U16-Seite aufstellung.html
+const HK = k => "herren_" + k;
 async function loadLib(k){
-  const d=await libGet(k);
-  if(d&&d.length){ try{localStorage.setItem(`vb_lib2_${k}`,JSON.stringify(d));}catch{} return d; }
+  const d=await libGet(HK(k));
+  if(d&&d.length){ try{localStorage.setItem(`vb_lib2_${HK(k)}`,JSON.stringify(d));}catch{} return d; }
   // Fall back to cache
-  try{const c=localStorage.getItem(`vb_lib2_${k}`);if(c){const x=JSON.parse(c);if(x.length)return x;}}catch{}
+  try{const c=localStorage.getItem(`vb_lib2_${HK(k)}`);if(c){const x=JSON.parse(c);if(x.length)return x;}}catch{}
   return[];
 }
 async function saveLib(k,lib){
-  try{localStorage.setItem(`vb_lib2_${k}`,JSON.stringify(lib));}catch{}
-  return await libPut(k,lib);
+  try{localStorage.setItem(`vb_lib2_${HK(k)}`,JSON.stringify(lib));}catch{}
+  return await libPut(HK(k),lib);
 }
 
 // ── Active display state ──
@@ -461,6 +463,9 @@ async function loadFormation(k,name){
   const lib=await loadLib(k);
   const entry=lib.find(e=>e.name===name); if(!entry)return;
   activeTab=k; activeFormation=entry;
+  // geladene Aufstellung auch ins Bearbeitungsfeld übernehmen – „Aktuelle Aufstellung speichern" sichert dann genau diese (bearbeitete) Aufstellung
+  state.players=entry.players.map(p=>({...p}));
+  save(); renderEditField(); renderNameGrid(); updateCurrentLaufer();
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===k));
   const labels={grund:"Grundaufstellung",annahme:"Annahme",aufschlag:"Bei eigenem Aufschlag"};
   document.getElementById("displayTitle").textContent=`${labels[k]} · ${name}`;
@@ -496,13 +501,14 @@ document.querySelectorAll(".tab").forEach(tab=>{
       const entry=lib.find(e=>e.name===activeFormation.name);
       if(entry){
         activeFormation=entry;
+        state.players=entry.players.map(p=>({...p})); save(); renderEditField(); renderNameGrid(); updateCurrentLaufer();
         const labels={grund:"Grundaufstellung",annahme:"Annahme",aufschlag:"Bei eigenem Aufschlag"};
         document.getElementById("displayTitle").textContent=`${labels[activeTab]} · ${activeFormation.name}`;
       } else {
         activeFormation=null;
         document.getElementById("displayTitle").textContent="";
       }
-      renderDisplayField();
+      renderDisplayField(); updateSaveBtn();
     }
   });
 });

@@ -462,6 +462,9 @@ async function loadFormation(k,name){
   const lib=await loadLib(k);
   const entry=lib.find(e=>e.name===name); if(!entry)return;
   activeTab=k; activeFormation=entry;
+  // geladene Aufstellung auch ins Bearbeitungsfeld übernehmen – „Aktuelle Aufstellung speichern" sichert dann genau diese (bearbeitete) Aufstellung
+  state.players=entry.players.map(p=>({...p}));
+  save(); renderEditField(); renderNameGrid(); updateCurrentLaufer();
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===k));
   const labels={grund:"Grundaufstellung",annahme:"Annahme",aufschlag:"Bei eigenem Aufschlag"};
   document.getElementById("displayTitle").textContent=`${labels[k]} · ${name}`;
@@ -497,13 +500,14 @@ document.querySelectorAll(".tab").forEach(tab=>{
       const entry=lib.find(e=>e.name===activeFormation.name);
       if(entry){
         activeFormation=entry;
+        state.players=entry.players.map(p=>({...p})); save(); renderEditField(); renderNameGrid(); updateCurrentLaufer();
         const labels={grund:"Grundaufstellung",annahme:"Annahme",aufschlag:"Bei eigenem Aufschlag"};
         document.getElementById("displayTitle").textContent=`${labels[activeTab]} · ${activeFormation.name}`;
       } else {
         activeFormation=null;
         document.getElementById("displayTitle").textContent="";
       }
-      renderDisplayField();
+      renderDisplayField(); updateSaveBtn();
     }
   });
 });
