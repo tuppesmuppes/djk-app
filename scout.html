@@ -194,10 +194,15 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 .tacstrip .tacsws{padding:0 6px;border-left:1px solid var(--line);border-right:1px solid var(--line);gap:6px}
 .tacsw{border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}.tacsw.on{box-shadow:0 0 0 2px var(--ink)}
 .tacboard{padding:0;overflow:hidden}
-#tacsvg .tout{fill:#5b8ec6}#tacsvg .tcourt{fill:#5b8ec6;stroke:#fff;stroke-width:.08}
+#tacsvg .tout{fill:var(--tfo)}#tacsvg .tcourt{fill:var(--tfc);stroke:#fff;stroke-width:.08}
 #tacsvg .tal{stroke:#fff;stroke-width:.06}#tacsvg .tnet{stroke:#fff;stroke-width:.12;stroke-linecap:round}
 #tacsvg .tz{fill:#fff;opacity:.28;font-weight:600}
-.tacboard{background:#5b8ec6;border-color:#5b8ec6}
+.tacboard{--tfc:#5b8ec6;--tfo:#5b8ec6;background:var(--tfo);border-color:var(--tfo)}
+.tacboard.fc-grey{--tfc:#8c96a3;--tfo:#7d8794}
+.tacboard.fc-wood{--tfc:url(#twood);--tfo:#a8733f}
+.tacboard.fc-black{--tfc:#1f2430;--tfo:#11141b}
+.tacboard.fc-wood #tacsvg .tz{fill:#7a4e22;opacity:.3}
+.tacfc{display:flex;align-items:center;gap:6px;color:#e5e7eb;font-size:14px;margin-left:4px}.tacfc select{padding:5px 8px;font-size:14px}
 .tacstage{position:relative}
 .lastpt{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);text-align:center}
 .lp-who{font-weight:700;margin-right:4px}.lp-who.w-us{color:var(--r0)}.lp-who.w-them{color:var(--r5)}
@@ -1447,8 +1452,8 @@ function tacOwnFromMatch(m, t){
   return F ? F.map(f => { const p = playerOf(t, f.id) || {}; return {id: f.id, label: String(p.num ?? '?'), name: p.name || '', x: Math.round(f.xy[0] * 900) / 100, y: Math.round((9 + f.xy[1] * 9) * 100) / 100, lib: f.id === st.libId}; }) : null;
 }
 function tacEnsure(){
-  if (!ui.tac) { let quer = false; try { quer = localStorage.getItem('vbscout_tac_quer') === '1'; } catch (e) {}
-    ui.tac = {board: tacDefaultBoard(), tool: 'move', color: TAC_COLORS[0], hist: [], from: null, teamId: null, src: 'std', quer}; }
+  if (!ui.tac) { let quer = false, fc = 'blue'; try { quer = localStorage.getItem('vbscout_tac_quer') === '1'; fc = localStorage.getItem('vbscout_tac_fc') || 'blue'; } catch (e) {}
+    ui.tac = {board: tacDefaultBoard(), tool: 'move', color: TAC_COLORS[0], hist: [], from: null, teamId: null, src: 'std', quer, fc}; }
   if (!ui.tac.teamId || !team(ui.tac.teamId)) ui.tac.teamId = (team(ui.f.team) || db.teams[0] || {}).id || null;
   return ui.tac;
 }
@@ -1473,7 +1478,7 @@ function tacSvg(b, quer){
   const items = (b.items || []).map((it, i) => TAC_ITEM_MAP[it.k] ? `<g data-it="${i}" class="titem" transform="translate(${it.x} ${it.y})${quer ? ' rotate(-90)' : ''}"><rect x="-.55" y="-.55" width="1.1" height="1.1" fill="transparent"/>${TAC_ITEM_MAP[it.k].g}</g>` : '').join('');
   const ball = `<g data-k="ball" class="tfig"><circle cx="${b.ball.x}" cy="${b.ball.y}" r=".32" class="tball"/><path d="M${b.ball.x - .32} ${b.ball.y}Q${b.ball.x} ${b.ball.y - .2} ${b.ball.x + .32} ${b.ball.y}M${b.ball.x} ${b.ball.y - .32}Q${b.ball.x + .18} ${b.ball.y} ${b.ball.x} ${b.ball.y + .32}" class="tbl"/></g>`;
   return `<svg id="tacsvg" viewBox="${quer ? '-0.8 -1.4 19.6 11.8' : '-1.4 -0.8 11.8 19.6'}" class="${quer ? 'quer' : ''}" xmlns="http://www.w3.org/2000/svg">
-    <defs>${TAC_COLORS.map((c, i) => `<marker id="tarr${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>
+    <defs><pattern id="twood" patternUnits="userSpaceOnUse" width="1.5" height="4"><rect width="1.5" height="4" fill="#dcac74"/><rect x=".5" width=".5" height="4" fill="#d29f66"/><rect x="1" width=".5" height="4" fill="#e0b47f"/><path d="M0 0V4M.5 0V4M1 0V4M0 1.3H.5M.5 3.1H1M1 .6H1.5" stroke="#b6834f" stroke-width=".018"/><path d="M.12 .4Q.2 1.8 .1 3.6M.7 .2Q.62 2 .78 3.8M1.25 .3Q1.32 2.2 1.2 3.7" stroke="#c4925b" stroke-width=".012" fill="none" opacity=".7"/></pattern>${TAC_COLORS.map((c, i) => `<marker id="tarr${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>
     <g id="tacroot" ${quer ? 'transform="matrix(0 1 -1 0 18 0)"' : ''}>
     <rect x="-1.4" y="-0.8" width="11.8" height="19.6" class="tout"/><rect x="0" y="0" width="9" height="18" class="tcourt"/>
     ${ln(0, 6, 9, 6, 'tal')}${ln(0, 12, 9, 12, 'tal')}${zones}${ln(-1, 9, 10, 9, 'tnet')}
@@ -1491,7 +1496,8 @@ function vTaktik(){
   const tools = `<div class="tactools">${TAC_TOOLS.map(([k, l]) => `<button class="${T.tool === k ? 'on' : ''}" data-act="tacTool" data-k="${k}">${l}</button>`).join('')}</div>`;
   const colors = `<div class="row tacsws">${TAC_COLORS.map(c => `<button class="tacsw ${T.color === c ? 'on' : ''}" style="background:${c}" data-act="tacColor" data-c="${c}" aria-label="Farbe"></button>`).join('')}</div>`;
   const pal = side => `<div class="tacpal ${side}">${TAC_ITEMS[side].map(([k, l]) => `<button class="tacpk" data-pk="${k}" title="${esc(l)}" aria-label="${esc(l)}">${tacPalIcon(k)}</button>`).join('')}</div>`;
-  const edit = `<div class="row tacedit"><button data-act="tacPal" class="${T.pal ? 'on' : ''}">🧰 Utensilien</button><button data-act="tacUndo" ${T.hist.length ? '' : 'disabled'}>↶ Rückgängig</button><button data-act="tacClear">🗑 Zeichnungen</button><button data-act="tacReset">↺ Positionen</button><button data-act="tacQuer">${q ? '▯ Feld hochkant' : '▭ Feld quer'}</button></div>`;
+  const edit = `<div class="row tacedit"><button data-act="tacPal" class="${T.pal ? 'on' : ''}">🧰 Utensilien</button><button data-act="tacUndo" ${T.hist.length ? '' : 'disabled'}>↶ Rückgängig</button><button data-act="tacClear">🗑 Zeichnungen</button><button data-act="tacReset">↺ Positionen</button><button data-act="tacQuer">${q ? '▯ Feld hochkant' : '▭ Feld quer'}</button>
+    <label class="tacfc">Feldfarbe <select data-change="tacFc">${[['blue','Blau'],['grey','Grau'],['wood','Holzoptik'],['black','Schwarz']].map(([k, l]) => `<option value="${k}" ${(T.fc || 'blue') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
   const bench = t ? (() => { const on = new Set(T.board.own.map(f => f.id)), list = t.players.filter(p => !on.has(p.id)).sort((a, b) => a.num - b.num);
     return `<div class="row"><select id="tacBench"><option value="">Spieler aufs Feld holen …</option>${list.map(p => `<option value="${p.id}">#${p.num} ${esc(p.name)}</option>`).join('')}</select><button data-act="tacAdd" ${list.length ? '' : 'disabled'}>+ aufs Feld</button></div>
     <div class="small muted" style="margin-top:4px">Vom Feld nehmen: Radierer wählen und Spieler antippen. Text verschieben: mit „Bewegen“ ziehen.</div>`; })() : '';
@@ -1512,7 +1518,7 @@ function vTaktik(){
   // Beide Ausrichtungen: Werkzeugleiste über dem Feld (bleibt beim Scrollen oben), übrige Bereiche darunter
   return `${score}<div class="tacq ${q ? 'quer' : 'hoch'}">
     <div class="card tacstrip">${tools}${colors}${edit}</div>
-    <div class="card tacboard"><div class="tacstage">${tacSvg(T.board, q)}${T.pal ? pal('left') + pal('right') : ''}<div class="tacdel" hidden><button data-act="tacDelItem">🗑 Löschen</button></div></div></div>
+    <div class="card tacboard fc-${T.fc || 'blue'}"><div class="tacstage">${tacSvg(T.board, q)}${T.pal ? pal('left') + pal('right') : ''}<div class="tacdel" hidden><button data-act="tacDelItem">🗑 Löschen</button></div></div></div>
     <div class="tacqrow">${ctl}<div class="card">${bench || '<span class="small muted">Kein Team ausgewählt.</span>'}</div>${savedCard}</div></div>`;
 }
 // Zeiger-Bedienung auf dem Brett
@@ -2050,6 +2056,7 @@ const CH = {
   pPos: (d, el) => { playerOf(team(ui.editTeam), d.id).pos = el.value; save(); },
   traj: (d, el) => { ui.traj = el.checked; },
   blk: (d, el) => { ui.blk = el.checked; },
+  tacFc: (d, el) => { const T = tacEnsure(); T.fc = el.value; try { localStorage.setItem('vbscout_tac_fc', T.fc); } catch (e) {} render(); },
   tacTeam: (d, el) => { const T = tacEnsure(); T.teamId = el.value; T.src = 'std'; T.name = ''; T.hist = []; T.board = {...tacDefaultBoard(), draw: T.board.draw}; render(); },
   tacSrc: (d, el) => {
     const T = tacEnsure(), t = team(T.teamId); T.src = el.value; T.hist.push(tacClone(T.board));
