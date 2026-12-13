@@ -426,6 +426,7 @@ function renderSyncBadge(){
   const el = document.getElementById('syncBadge'); if (!el) return;
   if (!syncOn()) { el.textContent = '💾 nur lokal'; el.title = 'Online-Speicherung unter „Daten“ einrichten'; el.className = 'badge'; return; }
   const map = {idle: ['☁ verbunden', ''], busy: ['☁ ' + syncState.msg, ''], ok: ['☁ gespeichert', 'ok'], err: ['⚠ Sync-Fehler', 'err']};
+  if (!navigator.onLine) { el.textContent = '📴 offline – lokal gespeichert'; el.className = 'badge'; el.title = 'Keine Internetverbindung. Alles wird auf diesem Gerät gespeichert und automatisch hochgeladen, sobald wieder Verbindung besteht.'; return; }
   const [txt, cls] = map[syncState.status] || map.idle;
   el.textContent = txt; el.className = 'badge ' + cls;
   el.title = syncState.status === 'err' ? syncState.msg + ' – Daten bleiben lokal gespeichert, neuer Versuch automatisch.' : '';
@@ -2305,6 +2306,9 @@ render();
 renderSyncBadge();
 if (syncOn()) pullNow();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syncOn()) pullNow(); });
+addEventListener('online', () => { renderSyncBadge(); if (syncOn()) { pushNow().then(pullNow); } });
+addEventListener('offline', renderSyncBadge);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
 </body>
 </html>
