@@ -174,7 +174,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 .ratings .sym{font-weight:800}.ratings .lb{font-weight:500;opacity:.95}
 .pts button{height:52px;font-weight:600;background:var(--card);border:1px solid var(--line)}
 .pts.tos button{height:40px;font-weight:500;font-size:14px}
-.pv{width:100%;height:auto;display:block}.pv text{font-size:11px;fill:var(--muted)}.pv .pvl{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pv{width:100%;height:auto;display:block;break-inside:avoid}.pv text{font-size:11px;fill:var(--muted)}.pv .pvl{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
 .pv .pvz{stroke:var(--muted);stroke-width:1}.pv .pvg{stroke:var(--line);stroke-width:1}.pv .pvto{stroke-width:1.5;stroke-dasharray:4 3}
 .pv .hit{fill:transparent}.pv .hit:hover{fill:rgba(15,23,42,.06)}
 .log li{border-bottom:1px solid var(--line);padding:7px 0}
@@ -1142,7 +1142,7 @@ function vReport(D){
   if (r.kind === 'team') {
     const [lauf, dist] = D.tables.filter(x => x.title === 'Läufer' || x.title === 'Angriffsverteilung');
     return bar + `<h2>Teambericht ${esc(t.name)} – ${esc(D.filterTxt)}</h2>
-      ${seasonTable(D) ? tableHtml(seasonTable(D)) : ''}${tableHtml(elemTable('Elemente (Team)', D.acts))}${tableHtml(lauf)}${tableHtml(dist)}${tableHtml(attBySetTable(t, D.acts, null))}${setterTables(t, D.acts, null, D.zoneGroups).map(tableHtml).join('')}${D.tables.filter(x => ['System', 'System Spieler', 'First-Ball-Side-out', 'FBSO nach Annahme', 'Phasen Satz', 'Phasen Spielstand', 'Angriff nach Block'].includes(x.sheet)).map(tableHtml).join('')}${courtsCard(D.acts)}${tableHtml(serveZoneTable(D.acts.filter(a => a.s === 'S')))}${serveZoneCard(D.acts.filter(a => a.s === 'S'))}${DEFS_HTML}`;
+      ${seasonTable(D) ? tableHtml(seasonTable(D)) : ''}${D.ms.length === 1 ? pvCard(D) : ''}${tableHtml(elemTable('Elemente (Team)', D.acts))}${tableHtml(lauf)}${tableHtml(dist)}${tableHtml(attBySetTable(t, D.acts, null))}${setterTables(t, D.acts, null, D.zoneGroups).map(tableHtml).join('')}${D.tables.filter(x => ['System', 'System Spieler', 'First-Ball-Side-out', 'FBSO nach Annahme', 'Phasen Satz', 'Phasen Spielstand', 'Angriff nach Block'].includes(x.sheet)).map(tableHtml).join('')}${courtsCard(D.acts)}${tableHtml(serveZoneTable(D.acts.filter(a => a.s === 'S')))}${serveZoneCard(D.acts.filter(a => a.s === 'S'))}${DEFS_HTML}`;
   }
   const ids = r.pid && r.pid !== 'all' ? [r.pid] : D.pids;
   if (!ids.length) return bar + '<div class="card">Keine Aktionen für die gewählten Filter.</div>';
@@ -1810,7 +1810,7 @@ function pvCard(D){
   const sets = [...new Set(R.rallies.map(r => r.set))].filter(s => f.set === 'all' || s === +f.set);
   if (!sets.length) return '';
   const tos = R.ann.filter(a => a.t === 'to');
-  return `<div class="card"><h3>Punkteverlauf</h3><p class="muted small">Linie = Vorsprung ${esc(D.t.name)} (oben) bzw. ${esc(m.opponent)} (unten) nach jedem Ballwechsel · gestrichelt = Auszeit · Maus/Finger auf den Verlauf zeigt den Stand.</p>
+  return `<div class="card"><h3>Punkteverlauf</h3><p class="muted small">Linie = Vorsprung ${esc(D.t.name)} (oben) bzw. ${esc(m.opponent)} (unten) nach jedem Ballwechsel · gestrichelt = Auszeit<span class="noprint"> · Maus/Finger auf den Verlauf zeigt den Stand.</span></p>
     ${sets.map(s => `<h4 style="margin:12px 0 4px">Satz ${s}</h4>${pvSVG(R.rallies.filter(r => r.set === s), tos.filter(x => x.set === s), D.t, m.opponent)}`).join('')}</div>`;
 }
 function openWhy(w, label, done){
@@ -2186,7 +2186,14 @@ const A = {
         list.filter(r => !r.by && r.win === 'us').length, list.filter(r => !r.by && r.win === 'them').length]);
     });
     const teamSet = D.setters.length ? setterTables(D.t, D.acts, null, D.zoneGroups) : [];
-    const sheets = [['Sätze', sets], ...[...D.tables, ...teamSet].map(tb => [tb.sheet || tb.title, [tb.head, ...tb.rows]]), ['Ballwechsel', ral], ['Aktionen', raw]];
+    // Punkteverlauf: Stand und Vorsprung nach jedem Ballwechsel (für ein Liniendiagramm in Excel)
+    const pv = [['Spiel', 'Datum', 'Satz', 'Ballwechsel', 'Stand', 'Vorsprung (wir − Gegner)', 'Punkt für', 'Auszeit davor']];
+    bySet.forEach(list => {
+      const m = match(list[0].mid);
+      list.forEach((r, i) => { const to = D.tos.filter(x => x.mid === r.mid && x.set === r.set && x.ri === r.ri);
+        pv.push([m.opponent, fmtDate(m.date), r.set, i + 1, r.us1 + ':' + r.them1, r.us1 - r.them1, r.win === 'us' ? 'wir' : 'Gegner', to.map(x => x.w === 'us' ? 'wir' : 'Gegner').join(', ')]); });
+    });
+    const sheets = [['Sätze', sets], ['Punkteverlauf', pv], ...[...D.tables, ...teamSet].map(tb => [tb.sheet || tb.title, [tb.head, ...tb.rows]]), ['Ballwechsel', ral], ['Aktionen', raw]];
     download('scouting-' + D.t.name.replace(/[^\w-]+/g, '_') + '.xlsx', makeXlsx(sheets));
   },
   newSpace: () => {
