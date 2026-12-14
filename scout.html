@@ -138,11 +138,6 @@ input.w4{width:70px}
 .pdfcap .lgsvg{width:300px!important;height:336px!important;max-width:none}
 /* ===== Modernes, helles Design ===== */
 body{font:15px/1.45 "Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
-.vidbox{position:sticky;top:58px;z-index:4;background:#0b0f17;padding:6px 8px 4px;display:flex;flex-direction:column;align-items:center}
-.vidbox.hidden{display:none}.vidbox video{max-width:100%;max-height:34vh;background:#000;border-radius:6px}.vidbox.big video{max-height:56vh}
-.vidctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;max-width:900px;padding-top:6px}.vidctl button,.vidctl select{height:34px;padding:0 10px;font-size:14px}
-.vidctl .grow{flex:1}.vidctl #vidTime{color:#cbd5e1;font-variant-numeric:tabular-nums}
-.scn{display:flex;flex-wrap:wrap;gap:6px}.scn button{font-size:13px;padding:4px 10px}.scn button .muted{margin-right:4px}
 header{background:rgba(255,255,255,.86);backdrop-filter:saturate(1.6) blur(12px);-webkit-backdrop-filter:saturate(1.6) blur(12px);border-bottom:1px solid var(--line);padding:10px 20px;gap:18px}
 header h1{font-size:17px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
 header .logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--accent-soft);font-size:16px}
@@ -262,11 +257,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 </head>
 <body>
 <header><h1><span class="logo">🏐</span> Scouting</h1><nav id="nav"></nav><button id="syncBadge" class="badge" data-act="tab" data-k="data"></button><button id="fsBtn" class="badge fsbtn" data-act="fullscreen" title="Vollbild">⛶ Vollbild</button></header>
-<div id="vidbox" class="vidbox hidden"><video id="vid" playsinline preload="auto"></video>
-  <div class="vidctl"><button data-act="vidPlay" id="vidPlayBtn" title="Abspielen/Anhalten (Leertaste)">▶</button><button data-act="vidSkip" data-s="-5" title="5 s zurück (J)">−5 s</button><button data-act="vidSkip" data-s="-2" title="2 s zurück (←)">−2 s</button><button data-act="vidSkip" data-s="2" title="2 s vor (→)">+2 s</button><button data-act="vidSkip" data-s="5" title="5 s vor (L)">+5 s</button>
-  <select id="vidRate" title="Geschwindigkeit"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
-  <span id="vidTime" class="small muted">0:00</span><span class="grow"></span><button data-act="vidSize" title="Videogröße">⇕</button><button data-act="vidClose" title="Video schließen">✕</button></div></div>
-<input type="file" id="vidfile" accept="video/*" hidden>
 <main id="app"></main>
 <div id="modal" class="modal hidden"></div>
 <script>
@@ -780,7 +770,7 @@ function vLive(){
   if (!t) return `<div class="card">Das Team dieses Spiels wurde gelöscht.</div>`;
   const R = replay(m), st = R.st;
   const head = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><div><b>${esc(t.name)}</b> vs. <b>${esc(m.opponent)}</b> <span class="muted">· ${fmtDate(m.date)}</span></div>
-    <div class="row noprint">${vidHint(m)}<button data-act="tacFromLive">📋 Taktik</button>${m.events.length ? '<button data-act="undo">↶ Rückgängig</button>' : ''}<button data-act="finish">${m.finished ? 'Spiel wieder öffnen' : 'Spiel beenden'}</button></div></div>`;
+    <div class="row noprint"><button data-act="tacFromLive">📋 Taktik</button>${m.events.length ? '<button data-act="undo">↶ Rückgängig</button>' : ''}<button data-act="finish">${m.finished ? 'Spiel wieder öffnen' : 'Spiel beenden'}</button></div></div>`;
   if (m.finished) return head + `<div class="card"><h2>Spiel beendet: ${resultOf(m)}</h2><button class="primary" data-act="statsMatch" data-id="${m.id}">Zur Statistik</button></div>`;
   if (st.matchOver) return head + `<div class="card"><h2>Spiel vorbei: ${resultOf(m)}</h2><p class="muted">Letzten Punkt falsch? Mit „Rückgängig“ korrigieren.</p><button class="primary" data-act="finish">Spiel beenden</button></div>`;
   if (st.set === 0 || st.setOver) return head + vSetup(m, t, st);
@@ -827,8 +817,7 @@ function vLive(){
   const canRate = ui.selP && ui.selS && !ui.mode;
   const labels = RL[ui.selS] || RL.E;
   const n = R.ann.length;
-  const vOk = vidOn(m.id);
-  const log = R.ann.slice(-40).reverse().map((a, k) => `<li>${vOk && a.vt != null ? `<button class="small" style="padding:2px 8px" data-act="vidGo" data-t="${a.vt}" title="Szene ansehen (${fmtT(a.vt)})">▶</button> ` : ''}${logText(a, t)}${a.t === 'act' ? ` <button class="small" style="padding:2px 8px" data-act="editP" data-i="${n - 1 - k}" title="Aktion korrigieren">✎</button>` : ''}</li>`).join('');
+  const log = R.ann.slice(-40).reverse().map((a, k) => `<li>${logText(a, t)}${a.t === 'act' ? ` <button class="small" style="padding:2px 8px" data-act="editP" data-i="${n - 1 - k}" title="Aktion korrigieren">✎</button>` : ''}</li>`).join('');
 
   return head + `<div class="live">
     <section>
@@ -1480,7 +1469,6 @@ function vStats(){
         ${fDots.length ? `<div><h3>Freeballs (${fDots.length})</h3>${courtSVG(fDots)}${legend('F')}</div>` : ''}
       </div></div>
     ${serveZoneCard(D.actsP.filter(a => a.s === 'S'), 'Aufschlag-Zielzonen' + (f.player === 'all' ? '' : ' – ' + pname(t, f.player)))}
-    ${scenesCard(D, sel, pOpts)}
     ${DEFS_HTML}`;
 }
 
@@ -1812,21 +1800,6 @@ function startRotCard(D){
     <details class="small"><summary>Grundlage je Läufer</summary><div class="tblwrap"><table class="tbl"><thead><tr><th>Läufer</th><th>Side-out (Ballwechsel)</th><th>Break (Ballwechsel)</th></tr></thead><tbody>
     ${M.map(m => `<tr><td>L${m.rot}</td><td>${P(m.pS)} (${m.nS})</td><td>${P(m.pB)} (${m.nB})</td></tr>`).join('')}</tbody></table></div><p class="muted">Werte nach Glättung; Rohquoten stehen in der Tabelle „Läufer“.</p></details></div>`;
 }
-// Videoszenen: Aktionen mit Videozeit, gefiltert nach Element, Bewertung und Spieler
-function scenesCard(D, sel, pOpts){
-  if (D.ms.length !== 1) return '';
-  const m = D.ms[0], f = ui.f, r = ui.scnR || 'all';
-  const all = D.acts.filter(a => a.vt != null);
-  if (!all.length) return `<div class="card noprint"><h3>Videoszenen</h3><p class="muted small">Für dieses Spiel wurden keine Aktionen mit Videozeit erfasst. Öffne im Live-Tab über „🎬 Video“ die Aufnahme und erfasse dabei – dann lässt sich hier jede Szene direkt anspringen.</p></div>`;
-  const l = D.actsP.filter(a => a.vt != null && a.s === f.skill && (r === 'all' || a.r === r)).sort((a, b) => a.vt - b.vt);
-  const on = vidOn(m.id);
-  return `<div class="card noprint"><h3>Videoszenen</h3>
-    ${on ? '' : `<p class="small">${vidHint(m)} <span class="muted">${m.video ? 'Aufnahme „' + esc(m.video) + '“ ' : 'Aufnahme '}öffnen, um die Szenen abzuspielen.</span></p>`}
-    <div class="row" style="margin-bottom:8px">${SKILLS.map(s => `<button class="${f.skill === s ? 'on' : ''}" data-act="fSkill" data-s="${s}">${SK[s]}</button>`).join('')}</div>
-    <div class="row" style="margin-bottom:8px"><button class="${r === 'all' ? 'on' : ''}" data-act="scnR" data-r="all">alle</button>${RT.map((q, i) => `<button class="${r === q ? 'on' : ''}" data-act="scnR" data-r="${esc(q)}">${esc(q)} ${(RL[f.skill] || RL.E)[i]}</button>`).join('')} ${sel('player', pOpts)}</div>
-    <div class="scn">${l.map(a => `<button ${on ? '' : 'disabled'} data-act="vidGo" data-t="${a.vt}"><span class="muted">${fmtT(a.vt)}</span>${esc(pname(D.t, a.p))} · ${esc(a.r)} <span class="muted">S${a.set} ${a.us}:${a.them}</span></button>`).join('') || '<span class="muted small">Keine passenden Szenen.</span>'}</div>
-    <p class="muted small" style="margin-top:8px">${l.length} Szenen · Sprung jeweils ${VID_LEAD} s vor den Erfassungszeitpunkt · Tasten: Leertaste = Start/Stopp, ← → = 2 s, J/L = 5 s.</p></div>`;
-}
 function pvCard(D){
   const m = D.ms[0], R = replay(m), f = ui.f;
   const sets = [...new Set(R.rallies.map(r => r.set))].filter(s => f.set === 'all' || s === +f.set);
@@ -1895,38 +1868,8 @@ function openTraj(ev){
 function closeModal(){ $modal.classList.add('hidden'); $modal.innerHTML = ''; ui.pending = null; }
 
 /* ---------- Aktionen ---------- */
-/* ----- Video-Modus: lokales Video (wird nicht hochgeladen), Aktionen speichern die Videozeit (vt, Sekunden) ----- */
-const $vid = document.getElementById('vid'), $vbox = document.getElementById('vidbox');
-const VID_LEAD = 4; // Sprung zur Szene: so viele Sekunden vor dem Erfassungszeitpunkt
-const fmtT = x => { x = Math.max(0, Math.floor(x)); const h = Math.floor(x / 3600), mm = Math.floor(x % 3600 / 60), ss = String(x % 60).padStart(2, '0'); return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`; };
-const vidOn = mid => !!(ui.vid && ui.vid.url && (!mid || ui.vid.mid === mid));
-function vidOpen(mid){ ui.vidFor = mid; document.getElementById('vidfile').click(); }
-function vidLoad(file, mid){
-  if (ui.vid && ui.vid.url) URL.revokeObjectURL(ui.vid.url);
-  ui.vid = {url: URL.createObjectURL(file), name: file.name, mid};
-  $vid.src = ui.vid.url; $vbox.classList.remove('hidden');
-  const m = match(mid); if (m && m.video !== file.name) { m.video = file.name; save(); }
-  render();
-}
-function vidGo(t){ if (!vidOn()) return; $vid.currentTime = Math.max(0, t - VID_LEAD); $vid.play().catch(() => {}); }
-$vid.addEventListener('timeupdate', () => { document.getElementById('vidTime').textContent = fmtT($vid.currentTime) + (isFinite($vid.duration) ? ' / ' + fmtT($vid.duration) : ''); });
-$vid.addEventListener('play', () => document.getElementById('vidPlayBtn').textContent = '⏸');
-$vid.addEventListener('pause', () => document.getElementById('vidPlayBtn').textContent = '▶');
-document.getElementById('vidRate').addEventListener('change', e => { $vid.playbackRate = +e.target.value; });
-document.getElementById('vidfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) vidLoad(f, ui.vidFor || ui.matchId); e.target.value = ''; });
-document.addEventListener('keydown', e => {
-  if (!vidOn() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !$modal.classList.contains('hidden')) return;
-  const k = e.key, d = {ArrowLeft: -2, ArrowRight: 2, j: -5, J: -5, l: 5, L: 5}[k];
-  if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); $vid.paused ? $vid.play() : $vid.pause(); }
-  else if (d) { e.preventDefault(); $vid.currentTime = Math.max(0, $vid.currentTime + d); }
-});
-function vidHint(m){
-  if (vidOn(m.id)) return '';
-  return `<button data-act="vidOpen" data-id="${m.id}" title="Aufnahme vom Gerät öffnen – sie wird nicht hochgeladen">🎬 Video${m.video ? ' öffnen' : ''}</button>`;
-}
 function pushEv(ev){
   const m = match(ui.matchId);
-  if (vidOn(m.id) && ev.vt == null) ev.vt = Math.round($vid.currentTime * 10) / 10;
   m.events.push(ev); save();
   ui.selP = null; ui.selS = null; ui.mode = null; ui.subOut = null;
   render();
@@ -2076,13 +2019,6 @@ const A = {
     if (st.to[d.w] >= 2 && !confirm('Für dieses Team sind in diesem Satz schon 2 Auszeiten erfasst. Trotzdem eintragen?')) return;
     pushEv({t:'to', w: d.w});
   },
-  vidOpen: d => vidOpen(d.id),
-  vidGo: d => vidGo(+d.t),
-  vidPlay: () => { if ($vid.paused) $vid.play().catch(() => {}); else $vid.pause(); },
-  vidSkip: d => { $vid.currentTime = Math.max(0, $vid.currentTime + (+d.s)); },
-  vidSize: () => $vbox.classList.toggle('big'),
-  vidClose: () => { $vid.pause(); $vid.removeAttribute('src'); $vid.load(); if (ui.vid) URL.revokeObjectURL(ui.vid.url); ui.vid = null; $vbox.classList.add('hidden'); render(); },
-  scnR: d => { ui.scnR = d.r; render(); },
   whyCancel: () => { ui.whyDone = null; closeModal(); },
   fullscreen: () => {
     const de = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
