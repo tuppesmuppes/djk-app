@@ -1000,7 +1000,7 @@ function statData(){
   pids.filter(p => by(p, 'A').length).forEach(p => tables.push(attBySetTable(t, acts, p)));
 
   // Zuspiel → Angriff je Zuspieler
-  const setters = pids.filter(p => by(p, 'E').length);
+  const setters = pids.filter(p => isSetterP(acts, p));
   setters.forEach(p => tables.push(...setterTables(t, acts, p, zoneGroups)));
   const D0 = {t, ms, acts, rallies};
   const seas = seasonTable(D0); if (seas) tables.splice(1 + SKILLS.length, 0, seas);
@@ -1008,6 +1008,11 @@ function statData(){
     if (dv.length) tables.push({title: 'Spielerentwicklung', sheet: 'Spielerentwicklung', hide: true, head: ['Spieler', ...dv[0].head],
       rows: dv.flatMap(x => x.rows.map(r => [x.title.replace('Entwicklung über die Spiele – ', ''), ...r]))}); }
   return {t, ms, acts, actsP, rallies, setRallies, log, tos, tables, pids, details, zoneGroups, setters, filterTxt: filterText(t)};
+}
+// Zuspieler = mindestens die Hälfte seiner Zuspiele in der Rolle Zuspiel; nur diese bekommen die ausführliche Zuspiel-Auswertung
+function isSetterP(acts, p){
+  const sets = acts.filter(a => a.s === 'E' && a.p === p);
+  return sets.length > 0 && sets.filter(a => a.role === 'Z').length * 2 >= sets.length;
 }
 // Zuspiel-Auswertung: wohin wurde zugespielt (Angriffsposition) und wie gut war der Angriff danach.
 // p = Zuspieler-ID oder null für das ganze Team
@@ -1124,7 +1129,7 @@ function playerSectionHtml(D, p, cls){
   const dist = {title:'Angriffe nach Position', head:['Angriff von','Anzahl','Punkte','Effizienz'],
     rows: D.zoneGroups.map(([lab, fn]) => { const z = att.filter(fn); return [lab, z.length + ' (' + pct(z.length, att.length) + ')', z.filter(a => a.r === '#').length, evalList('A', z).eff]; })};
   return `<section class="${cls || ''}"><h2>Einzelbericht ${esc(pname(t, p))} – ${esc(t.name)}</h2><p class="muted">${esc(D.filterTxt)}</p>
-    ${tableHtml(elemTable('Elemente', l))}${devTable(D, p) ? tableHtml(devTable(D, p)) : ''}${att.length ? tableHtml(dist) + tableHtml(attBySetTable(t, D.acts, p)) + (fcEligible(D.acts, p) ? tableHtml(firstContactTable(t, D.acts, p)) : '') + (blockerTable(t, D.acts, p) ? tableHtml(blockerTable(t, D.acts, p)) : '') : ''}${l.some(a => a.s === 'E') ? setterTables(t, D.acts, p, D.zoneGroups).map(tableHtml).join('') : ''}${courtsCard(l)}${serveZoneCard(l.filter(a => a.s === 'S'))}${DEFS_HTML}</section>`;
+    ${tableHtml(elemTable('Elemente', l))}${devTable(D, p) ? tableHtml(devTable(D, p)) : ''}${att.length ? tableHtml(dist) + tableHtml(attBySetTable(t, D.acts, p)) + (fcEligible(D.acts, p) ? tableHtml(firstContactTable(t, D.acts, p)) : '') + (blockerTable(t, D.acts, p) ? tableHtml(blockerTable(t, D.acts, p)) : '') : ''}${isSetterP(D.acts, p) ? setterTables(t, D.acts, p, D.zoneGroups).map(tableHtml).join('') : ''}${courtsCard(l)}${serveZoneCard(l.filter(a => a.s === 'S'))}${DEFS_HTML}</section>`;
 }
 function vReport(D){
   const r = ui.report, t = D.t;
