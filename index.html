@@ -493,7 +493,7 @@
   function saveCustomNames(arr){ try{localStorage.setItem(LS_NAMES_KEY,JSON.stringify(arr));}catch{} }
   // Ausgeschiedene Spielerinnen: werden aus Namen, Anwesenheit, Verlauf und Punkten entfernt
   const REMOVED_NAMES = ["Emma","Hannah","Nicole","Elena"];
-  let customNames = loadCustomNames().filter(n => !REMOVED_NAMES.includes(n));
+  let customNames = [...new Set(loadCustomNames())].filter(n => !REMOVED_NAMES.includes(n) && !BASE_NAMES.includes(n)); // Namen, die inzwischen fest in der Liste stehen, nicht doppelt führen
   saveCustomNames(customNames);
   function buildAllNames(){ return [...BASE_NAMES,...customNames].sort((a,b)=>a<b?-1:a>b?1:0); }
   let ALL_NAMES = buildAllNames();
